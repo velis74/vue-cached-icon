@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.1 (2026-11-30)
+
+- The rules that size the wrapper are no longer in the cascade layer `cached-icon`: they are unlayered class rules,
+  as in 3.2.3. Element and universal rules of a CSS reset in a cascade layer (`* { margin: 0 }`,
+  `span { font-size: 100% }`) no longer cancel `--cached-icon-size` and `--cached-icon-descent`. An app rule in a
+  cascade layer no longer overrides the wrapper size; an unlayered rule for `.cached-icon-wrapper` does.
+
 ## 3.3.0 (2026-11-30)
 
 - The inherited custom properties `--cached-icon-size` (font size of the `1em` wrapper, default `1em`) and
