@@ -62,8 +62,26 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    environment: 'jsdom',
-    include: ['./src/**/*.spec.*'],
     coverage: { provider: 'v8', include: ['src/**'], exclude: ['src/**/*.spec.*', 'src/index.ts'] },
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'jsdom',
+          environment: 'jsdom',
+          include: ['./src/**/*.spec.*'],
+          exclude: ['./src/**/*.browser.spec.*'],
+        },
+      },
+      {
+        // layout and the cascade (layers, custom properties) need a browser engine
+        extends: true,
+        test: {
+          name: 'browser',
+          include: ['./src/**/*.browser.spec.*'],
+          browser: { enabled: true, provider: 'playwright', headless: true, instances: [{ browser: 'chromium' }] },
+        },
+      },
+    ],
   },
 });

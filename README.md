@@ -114,8 +114,37 @@ Icon sets ship their SVGs with a `viewBox` but no `width` / `height`, so the siz
 This package provides it for you: the icon renders in an inline `<span class="cached-icon-wrapper">` sized at `1em`,
 so an icon is as big as the text around it and moves with the font size.
 
-Everything is a plain default that your own CSS overrides — the package stylesheet is prepended to `<head>`, so your
-rules win without `!important`:
+Two inherited custom properties size and place the icon:
+
+* `--cached-icon-size`: the font size of the wrapper, which is `1em` wide and high. Default `1em`, the size of the text
+  around the icon. A length in `em` or `%` is relative to the font size of the icon's parent, wherever the property
+  is set: `--cached-icon-size: 1.5em` on a component root makes every icon in it 1.5 times the text it stands in.
+* `--cached-icon-descent`: how far the icon reaches below the text baseline (a negative bottom margin of the wrapper).
+  Default `0px`; the bottom edge of the icon sits on the baseline. A length in `em` is relative to the icon size.
+
+Set them on any ancestor. A library sizes the icons inside its components on its component roots; an application
+sets its own value at `:root` for every icon, or on any element for the icons inside it, and a value set closer to
+the icon wins:
+
+```css
+/* a library: icons in its components are 1.5 times the text and reach 1/6 of their size below the baseline */
+.my-lib-component {
+  --cached-icon-size: 1.5em;
+  --cached-icon-descent: .1667em;
+}
+
+/* an application: every icon at 1.25 times the text, icons in the toolbar at 24px */
+:root { --cached-icon-size: 1.25em; }
+.toolbar { --cached-icon-size: 24px; }
+```
+
+Content rendered outside the component's element (a menu or dialog teleported to `<body>`) inherits from its new
+parent, so a library sets the properties on that content's root as well.
+
+The rules that size the wrapper are in the cascade layer `cached-icon`. The package's `<style>` element is prepended to
+`<head>`, so `cached-icon` is the first layer the document declares and has the lowest priority of all layers. Any rule
+outside a layer and any rule in another layer (Vuetify's `vuetify-*` layers included) overrides the wrapper size,
+regardless of specificity and without `!important`:
 
 ```css
 /* a fixed size */
@@ -125,10 +154,12 @@ rules win without `!important`:
 .toolbar .cached-icon-wrapper { font-size: 1.5rem; }
 ```
 
-Every SVG fills the wrapper, also one that declares its own `width` / `height`. An SVG with a `width` and `height` in
-pixels but no `viewBox` gets `viewBox="0 0 <width> <height>"`, so it scales to the wrapper instead of being cropped.
-Raster images are sized the same way through the wrapper, with `object-fit: contain` so their aspect ratio is preserved
-rather than stretched to fill it.
+Every SVG fills the wrapper, also one that declares its own `width` / `height`. The rules that make the SVG or image
+fill the wrapper are outside the layer, so element rules of a CSS reset (`img { height: auto }`) do not override them; a
+rule for `.cached-icon-wrapper > svg` or `.cached-icon-wrapper > img` in your stylesheet does. An SVG with a `width` and
+`height` in pixels but no `viewBox` gets `viewBox="0 0 <width> <height>"`, so it scales to the wrapper instead of being
+cropped. Raster images are sized the same way through the wrapper, with `object-fit: contain` so their aspect ratio is
+preserved rather than stretched to fill it.
 
 An SVG keeps its own size with the class `cached-icon-own-size` on the component:
 
@@ -137,7 +168,7 @@ An SVG keeps its own size with the class `cached-icon-own-size` on the component
 ```
 
 The SVG then renders at its `width` / `height` attributes and the wrapper takes the size of the SVG. A dimension the SVG
-does not declare stays `1em`. A raster image with this class renders at its natural size.
+does not declare stays `1em` of the icon size. A raster image with this class renders at its natural size.
 
 ## Server-side rendering
 

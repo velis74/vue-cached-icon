@@ -1,6 +1,6 @@
 {
   "name": "vue-cached-icon",
-  "version": "3.2.3",
+  "version": "3.3.0",
   "description": "Caching asynchronous icons loader for Vue. Supports Ionicons, Material Design Icons, Font Awesome, custom providers, SVG literals and URLs. Renders sanitised SVG with currentColor support, also renders raster image URLs directly.",
   "author": "Jure Erznožnik <jure.erznoznik@velis.si>",
   "type": "module",
@@ -56,12 +56,14 @@
   "devDependencies": {
     "@types/node": "^24.5.2",
     "@vitejs/plugin-vue": "^5",
+    "@vitest/browser": "^3.2.7",
     "@vitest/coverage-v8": "^3",
     "@vue/test-utils": "^2.2.4",
     "@vue/tsconfig": "^0.8.1",
     "eslint-config-velis": "^2.0.9",
     "jsdom": "^26",
     "markdownlint-cli2": "^0.24.2",
+    "playwright": "^1.65.1",
     "rollup-plugin-visualizer": "^5.14.0",
     "typescript": "^5",
     "vite": "^5",

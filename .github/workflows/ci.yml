@@ -16,6 +16,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
+      # the stylesheet specs run in Chromium (vitest browser mode)
+      - run: npx playwright install --with-deps chromium
       # eslint, markdownlint and vue-tsc, report only.
       - run: npm run lint
       - run: npm test

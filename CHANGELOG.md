@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.3.0 (2026-11-30)
+
+- The inherited custom properties `--cached-icon-size` (font size of the `1em` wrapper, default `1em`) and
+  `--cached-icon-descent` (how far the icon reaches below the baseline, default `0px`) size and place the icons
+  inside the element that sets them.
+- The rules that size the wrapper are in the cascade layer `cached-icon`, the lowest-priority layer of the document:
+  any rule outside a layer or in another layer overrides them regardless of specificity. The rules that make the SVG
+  or image fill the wrapper stay outside the layer.
+
 ## 3.2.3 (2026-11-28)
 
 - The wrapper element stays the same while the icon loads and when `name` changes; only its content is replaced. A

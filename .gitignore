@@ -4,3 +4,6 @@ node_modules
 /dist
 /demo/dist
 /.claude
+
+# failure screenshots of vitest browser mode
+__screenshots__/
