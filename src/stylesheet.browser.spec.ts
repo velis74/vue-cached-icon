@@ -9,10 +9,10 @@ const TEXT_SIZE = 20; // px, font size of the text around the icons
 const normalise = (selector: string) => selector.replace(/\s+/g, '');
 const packageSheet = () => document.head.querySelector<HTMLStyleElement>('style[data-vue-cached-icon]')!;
 const packageLayers = () => [...packageSheet().sheet!.cssRules].filter((rule) => rule instanceof CSSLayerBlockRule);
-const packageRules = () =>
-  packageLayers()
-    .flatMap((layer) => [...layer.cssRules])
-    .filter((rule) => rule instanceof CSSStyleRule);
+const isStyleRule = (rule: CSSRule) => rule instanceof CSSStyleRule;
+const layeredRules = () => packageLayers().flatMap((layer) => [...layer.cssRules].filter(isStyleRule));
+const unlayeredRules = () => [...packageSheet().sheet!.cssRules].filter(isStyleRule);
+const packageRules = () => [...layeredRules(), ...unlayeredRules()];
 const size = (element: Element) => {
   const { width, height } = element.getBoundingClientRect();
   return { width, height };
@@ -59,9 +59,12 @@ describe('CachedIcon package stylesheet', () => {
     expect(document.head.querySelector('#app-style')).not.toBeNull();
   });
 
-  it('holds every rule in the cascade layer "cached-icon"', () => {
-    expect(packageSheet().sheet!.cssRules).toHaveLength(1);
+  it('holds the wrapper rules in the cascade layer "cached-icon" and the content rules outside it', () => {
     expect(packageLayers().map((layer) => layer.name)).toEqual(['cached-icon']);
+    expect(layeredRules().every((rule) => /\.cached-icon-wrapper(\.[\w-]+)?$/.test(normalise(rule.selectorText)))).toBe(
+      true,
+    );
+    expect(unlayeredRules().every((rule) => /(svg|img)$/.test(normalise(rule.selectorText)))).toBe(true);
   });
 
   it('keeps the specificity of ".cached-icon-wrapper>svg" for the default SVG size', () => {
@@ -149,5 +152,20 @@ describe('CachedIcon package stylesheet', () => {
     addAppStyle('.fixed-icons .cached-icon-wrapper { width: 16px; height: 16px; }');
     const icon = await mountIcon(SQUARE, { className: 'fixed-icons', style: '--cached-icon-size: 40px' });
     expect(size(icon.element)).toEqual({ width: 16, height: 16 });
+  });
+
+  it('keeps filling the wrapper when an app CSS reset sizes img and svg elements', async () => {
+    addAppStyle('img, svg { display: block; max-width: 100%; height: auto; }');
+    const canvas = document.createElement('canvas');
+    Object.assign(canvas, { width: 10, height: 40 });
+    const blob = await new Promise<Blob>((resolve) => canvas.toBlob((png) => resolve(png!), 'image/png'));
+    const tallImage = `${URL.createObjectURL(blob)}#tall.png`;
+    const svg = await mountIcon(SQUARE);
+    const img = await mountIcon(tallImage);
+    const imgElement = img.find('img').element as HTMLImageElement;
+    await imgElement.decode();
+    expect(size(svg.find('svg').element)).toEqual({ width: TEXT_SIZE, height: TEXT_SIZE });
+    expect(size(imgElement)).toEqual({ width: TEXT_SIZE, height: TEXT_SIZE });
+    expect(size(img.element)).toEqual({ width: TEXT_SIZE, height: TEXT_SIZE });
   });
 });
