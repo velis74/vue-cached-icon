@@ -8,11 +8,7 @@ const TEXT_SIZE = 20; // px, font size of the text around the icons
 
 const normalise = (selector: string) => selector.replace(/\s+/g, '');
 const packageSheet = () => document.head.querySelector<HTMLStyleElement>('style[data-vue-cached-icon]')!;
-const packageLayers = () => [...packageSheet().sheet!.cssRules].filter((rule) => rule instanceof CSSLayerBlockRule);
-const isStyleRule = (rule: CSSRule) => rule instanceof CSSStyleRule;
-const layeredRules = () => packageLayers().flatMap((layer) => [...layer.cssRules].filter(isStyleRule));
-const unlayeredRules = () => [...packageSheet().sheet!.cssRules].filter(isStyleRule);
-const packageRules = () => [...layeredRules(), ...unlayeredRules()];
+const packageRules = () => [...packageSheet().sheet!.cssRules];
 const size = (element: Element) => {
   const { width, height } = element.getBoundingClientRect();
   return { width, height };
@@ -59,17 +55,14 @@ describe('CachedIcon package stylesheet', () => {
     expect(document.head.querySelector('#app-style')).not.toBeNull();
   });
 
-  it('holds the wrapper rules in the cascade layer "cached-icon" and the content rules outside it', () => {
-    expect(packageLayers().map((layer) => layer.name)).toEqual(['cached-icon']);
-    expect(layeredRules().every((rule) => /\.cached-icon-wrapper(\.[\w-]+)?$/.test(normalise(rule.selectorText)))).toBe(
-      true,
-    );
-    expect(unlayeredRules().every((rule) => /(svg|img)$/.test(normalise(rule.selectorText)))).toBe(true);
-  });
-
-  it('keeps the specificity of ".cached-icon-wrapper>svg" for the default SVG size', () => {
-    const selectors = packageRules().map((rule) => normalise(rule.selectorText));
-    expect(selectors).toContain(`.cached-icon-wrapper:where(:not(.${OWN_SIZE}))>svg`);
+  it('holds only unlayered style rules with class selectors', () => {
+    expect(packageRules().every((rule) => rule instanceof CSSStyleRule)).toBe(true);
+    expect(packageRules().map((rule) => normalise((rule as CSSStyleRule).selectorText))).toEqual([
+      '.cached-icon-wrapper',
+      `.cached-icon-wrapper:where(:not(.${OWN_SIZE}))>svg`,
+      `.cached-icon-wrapper.${OWN_SIZE}`,
+      '.cached-icon-wrapper>img',
+    ]);
   });
 
   it(`passes the "${OWN_SIZE}" class through to the wrapper`, async () => {
@@ -135,17 +128,33 @@ describe('CachedIcon package stylesheet', () => {
     expect(hostHeight(custom)).toBe(hostHeight(legacy));
   });
 
-  it('lets an unlayered app rule of zero specificity override the wrapper size', async () => {
-    addAppStyle(':where(.cached-icon-wrapper) { width: 12px; height: 12px; }');
+  it.each([
+    ['in a layer', (css: string) => `@layer reset { ${css} }`],
+    ['outside a layer', (css: string) => css],
+  ])('keeps the icon size and descent under element and universal resets %s', async (_, wrap) => {
+    addAppStyle(
+      wrap(
+        '* { margin: 0; font-size: 100%; } ' +
+          'span { margin: 0; padding: 0; border: 0; font-size: 100%; vertical-align: baseline; }',
+      ),
+    );
+    const icon = await mountIcon(SQUARE, { style: '--cached-icon-size: 1.5em; --cached-icon-descent: .25em' });
+    expect(size(icon.element)).toEqual({ width: 1.5 * TEXT_SIZE, height: 1.5 * TEXT_SIZE });
+    expect(window.getComputedStyle(icon.element).fontSize).toBe(`${1.5 * TEXT_SIZE}px`);
+    expect(window.getComputedStyle(icon.element).marginBottom).toBe(`${-0.25 * 1.5 * TEXT_SIZE}px`);
+  });
+
+  it('lets an app rule for ".cached-icon-wrapper" override the wrapper size', async () => {
+    addAppStyle('.cached-icon-wrapper { width: 12px; height: 12px; }');
     const icon = await mountIcon(SQUARE);
     expect(size(icon.element)).toEqual({ width: 12, height: 12 });
     expect(size(icon.find('svg').element)).toEqual({ width: 12, height: 12 });
   });
 
-  it('lets an app rule in another layer override the wrapper size', async () => {
-    addAppStyle('@layer app { :where(.cached-icon-wrapper) { width: 14px; height: 14px; } }');
-    const icon = await mountIcon(SQUARE);
-    expect(size(icon.element)).toEqual({ width: 14, height: 14 });
+  it('keeps the wrapper size against an app rule for ".cached-icon-wrapper" in a layer', async () => {
+    addAppStyle('@layer app { .toolbar .cached-icon-wrapper { width: 12px; height: 12px; } }');
+    const icon = await mountIcon(SQUARE, { className: 'toolbar' });
+    expect(size(icon.element)).toEqual({ width: TEXT_SIZE, height: TEXT_SIZE });
   });
 
   it('lets an unlayered app rule override the size set through --cached-icon-size', async () => {
@@ -167,5 +176,36 @@ describe('CachedIcon package stylesheet', () => {
     expect(size(svg.find('svg').element)).toEqual({ width: TEXT_SIZE, height: TEXT_SIZE });
     expect(size(imgElement)).toEqual({ width: TEXT_SIZE, height: TEXT_SIZE });
     expect(size(img.element)).toEqual({ width: TEXT_SIZE, height: TEXT_SIZE });
+  });
+
+  it('renders without the custom properties as the 3.2.3 stylesheet does', async () => {
+    // the 3.2.3 stylesheet, against which the default rendering is compared
+    const reference =
+      '.cached-icon-wrapper{display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em}' +
+      `.cached-icon-wrapper:where(:not(.${OWN_SIZE}))>svg{width:100%;height:100%}` +
+      `.cached-icon-wrapper.${OWN_SIZE}{width:auto;height:auto}` +
+      '.cached-icon-wrapper>img{width:100%;height:100%;object-fit:contain}';
+    const markup =
+      `<p style="font-size: ${TEXT_SIZE}px">a <span class="cached-icon-wrapper">${SQUARE}</span> ` +
+      `b <span class="cached-icon-wrapper">${SIZED}</span> ` +
+      `c <span class="cached-icon-wrapper ${OWN_SIZE}">${SIZED}</span> ` +
+      `d <span class="cached-icon-wrapper ${OWN_SIZE}">${WIDTH_ONLY}</span></p>`;
+    const properties = ['display', 'font-size', 'width', 'height', 'margin-bottom', 'vertical-align'];
+    const render = async (css: string) => {
+      const frame = document.createElement('iframe');
+      frame.srcdoc = `<!doctype html><style>${css}</style>${markup}`;
+      const loaded = new Promise((resolve) => frame.addEventListener('load', resolve));
+      document.body.appendChild(frame);
+      cleanup.push(frame);
+      await loaded;
+      const doc = frame.contentDocument!;
+      return [...doc.querySelectorAll('.cached-icon-wrapper, .cached-icon-wrapper > svg')].map((element) => {
+        const style = frame.contentWindow!.getComputedStyle(element);
+        const { left, top, width, height } = element.getBoundingClientRect();
+        return { box: { left, top, width, height }, style: properties.map((name) => style.getPropertyValue(name)) };
+      });
+    };
+    const { DEFAULT_ICON_CSS } = await import('./inject-styles');
+    expect(await render(DEFAULT_ICON_CSS)).toEqual(await render(reference));
   });
 });

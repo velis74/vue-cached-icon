@@ -141,10 +141,12 @@ the icon wins:
 Content rendered outside the component's element (a menu or dialog teleported to `<body>`) inherits from its new
 parent, so a library sets the properties on that content's root as well.
 
-The rules that size the wrapper are in the cascade layer `cached-icon`. The package's `<style>` element is prepended to
-`<head>`, so `cached-icon` is the first layer the document declares and has the lowest priority of all layers. Any rule
-outside a layer and any rule in another layer (Vuetify's `vuetify-*` layers included) overrides the wrapper size,
-regardless of specificity and without `!important`:
+The package's rules are class rules outside any cascade layer, in a `<style>` element prepended to `<head>`. Element
+and universal rules of a CSS reset (`* { margin: 0 }`, `span { font-size: 100% }`), in a layer or not, do not change
+the icon size or descent. To size the icons differently, set the custom properties above, or write a rule for
+`.cached-icon-wrapper` outside a cascade layer: it overrides the package's rule with the same selector because it comes
+later in the document, and with a more specific selector regardless of order. A rule in a cascade layer (Vuetify's
+`vuetify-*` layers included) does not override them:
 
 ```css
 /* a fixed size */
@@ -154,9 +156,9 @@ regardless of specificity and without `!important`:
 .toolbar .cached-icon-wrapper { font-size: 1.5rem; }
 ```
 
-Every SVG fills the wrapper, also one that declares its own `width` / `height`. The rules that make the SVG or image
-fill the wrapper are outside the layer, so element rules of a CSS reset (`img { height: auto }`) do not override them; a
-rule for `.cached-icon-wrapper > svg` or `.cached-icon-wrapper > img` in your stylesheet does. An SVG with a `width` and
+Every SVG fills the wrapper, also one that declares its own `width` / `height`. Element rules of a CSS reset
+(`img { height: auto }`) do not override the rules that make the SVG or image fill the wrapper; a rule for
+`.cached-icon-wrapper > svg` or `.cached-icon-wrapper > img` in your stylesheet does. An SVG with a `width` and
 `height` in pixels but no `viewBox` gets `viewBox="0 0 <width> <height>"`, so it scales to the wrapper instead of being
 cropped. Raster images are sized the same way through the wrapper, with `object-fit: contain` so their aspect ratio is
 preserved rather than stretched to fill it.
