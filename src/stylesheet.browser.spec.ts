@@ -151,6 +151,12 @@ describe('CachedIcon package stylesheet', () => {
     expect(size(icon.find('svg').element)).toEqual({ width: 12, height: 12 });
   });
 
+  it('keeps the wrapper size against an app rule for ".cached-icon-wrapper" in a layer', async () => {
+    addAppStyle('@layer app { .toolbar .cached-icon-wrapper { width: 12px; height: 12px; } }');
+    const icon = await mountIcon(SQUARE, { className: 'toolbar' });
+    expect(size(icon.element)).toEqual({ width: TEXT_SIZE, height: TEXT_SIZE });
+  });
+
   it('lets an unlayered app rule override the size set through --cached-icon-size', async () => {
     addAppStyle('.fixed-icons .cached-icon-wrapper { width: 16px; height: 16px; }');
     const icon = await mountIcon(SQUARE, { className: 'fixed-icons', style: '--cached-icon-size: 40px' });
