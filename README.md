@@ -237,7 +237,10 @@ Options:
 
 * `icons`: names to bundle (`mdi-magnify`, `ion-warning`, `fa-house`).
 * `sources`: directories, relative to the Vite root, scanned for names. Default `['src']`; `[]` scans nothing.
-* `packages`: installed packages scanned for names; `'@scope/*'` scans every package of the scope.
+* `packages`: installed packages scanned for names; `'@scope/*'` scans every package of the scope. A package is
+  resolved as Node resolves it from the Vite root: from `node_modules` of the root or of a parent directory (e.g.
+  dependencies hoisted to the root of a workspace), the nearest first. A listed package or scope found in none of them
+  fails the build.
 * `versions`: npm version or dist-tag of each built-in provider's icon package (`ion`: `ionicons`, `mdi`: `@mdi/svg`,
   `fa`: `@fortawesome/fontawesome-free`). Default `latest`.
 * `cacheDir`: directory of the downloaded SVGs, relative to the Vite root. Default

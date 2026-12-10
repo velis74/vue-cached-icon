@@ -24,17 +24,17 @@ describe('cachedIcons Vite plugin', () => {
   };
 
   /** Builds the fixture app, runs the bundle and returns the icons its virtual module exports and the warnings */
-  const buildApp = async (options: CachedIconsOptions) => {
+  const buildApp = async (options: CachedIconsOptions, appRoot = root) => {
     const warnings: string[] = [];
     const output = (await build({
-      root,
+      root: appRoot,
       logLevel: 'silent',
       configFile: false,
       plugins: [cachedIcons(options)],
       build: {
         write: false,
         minify: false,
-        lib: { entry: join(root, 'src/main.ts'), formats: ['es'], fileName: 'main' },
+        lib: { entry: join(appRoot, 'src/main.ts'), formats: ['es'], fileName: 'main' },
         rollupOptions: {
           onwarn: (warning) => {
             warnings.push(warning.message);
@@ -80,8 +80,22 @@ describe('cachedIcons Vite plugin', () => {
   });
 
   it('scans the listed packages, every package of a scope with @scope/*', async () => {
-    const { icons } = await buildApp({ sources: [], packages: ['@acme/*', 'other', 'not-installed'] });
+    const { icons } = await buildApp({ sources: [], packages: ['@acme/*', 'other'] });
     expect(Object.keys(icons)).toStrictEqual(['mdi-close-circle', 'mdi-other', 'mdi-sort']);
+  });
+
+  it('finds the packages in the node_modules of the parent directories, the nearest first', async () => {
+    // a workspace: the Vite root is app/, the dependencies are hoisted to the node_modules of its parent
+    write('app/src/main.ts', "import icons from 'virtual:cached-icons';\nexport const loaded = icons;\n");
+    write('app/node_modules/@acme/grid/dist/grid.js', "export const sort = 'mdi-sort-ascending';\n");
+    const { icons } = await buildApp({ sources: [], packages: ['@acme/*', 'other'] }, join(root, 'app'));
+    expect(Object.keys(icons)).toStrictEqual(['mdi-close-circle', 'mdi-other', 'mdi-sort-ascending']);
+  });
+
+  it('fails the build for a listed package or scope that is not installed', async () => {
+    await expect(buildApp({ sources: [], packages: ['other', 'not-installed', '@nobody/*'] })).rejects.toThrow(
+      'not-installed, @nobody/*',
+    );
   });
 
   it('bundles the listed names only when no directory is scanned', async () => {

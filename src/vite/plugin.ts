@@ -20,7 +20,11 @@ export type CachedIconsOptions = {
    * default `['src']`
    */
   sources?: string[];
-  /** installed packages whose files are scanned like `sources`; `'@scope/*'` scans every package of the scope */
+  /**
+   * installed packages whose files are scanned like `sources`, resolved as Node resolves them from the Vite root
+   * (`node_modules` of the root and of its parent directories); `'@scope/*'` scans every package of the scope.
+   * A package or scope found in none of them fails the build.
+   */
   packages?: string[];
   /** npm version or dist-tag of each built-in provider's icon package; default `latest` */
   versions?: { ion?: string; mdi?: string; fa?: string };
@@ -74,10 +78,11 @@ export function cachedIcons(options: CachedIconsOptions = {}): Plugin {
       if (invalid.length) {
         this.error(`Not an icon name of a built-in provider (${BUILT_IN_PREFIXES.join(', ')}): ${invalid.join(', ')}`);
       }
-      const dirs = [
-        ...(options.sources ?? ['src']).map((dir) => resolve(root, dir)),
-        ...packageDirs(root, options.packages ?? []),
-      ];
+      const packages = packageDirs(root, options.packages ?? []);
+      if (packages.missing.length) {
+        this.error(`Packages not in node_modules of the Vite root or its parents: ${packages.missing.join(', ')}`);
+      }
+      const dirs = [...(options.sources ?? ['src']).map((dir) => resolve(root, dir)), ...packages.dirs];
       const names = [...new Set([...explicit, ...collectIconNames(dirs)])].sort();
       const cacheDir = resolve(root, options.cacheDir ?? 'node_modules/.cache/vue-cached-icon');
 

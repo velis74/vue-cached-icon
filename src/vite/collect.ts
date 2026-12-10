@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { extname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 
 import { BUILT_IN_PREFIXES } from '../cdn';
 
@@ -34,16 +34,46 @@ export function collectIconNames(dirs: string[]): Set<string> {
   return names;
 }
 
+/** Returns the `node_modules` directories Node searches from `root`: its own, then each ancestor's */
+function nodeModulesDirs(root: string): string[] {
+  const dirs: string[] = [];
+  for (let dir = resolve(root); ; dir = dirname(dir)) {
+    if (basename(dir) !== 'node_modules') dirs.push(join(dir, 'node_modules'));
+    if (dirname(dir) === dir) return dirs;
+  }
+}
+
 /**
- * Returns the directories of the installed packages
- * @param root directory whose node_modules holds the packages
+ * Returns the directories of the installed packages, resolved as Node resolves them from `root`: the nearest
+ * `node_modules` that holds a package wins. `'@scope/*'` lists the scope directory in every `node_modules`.
+ * @param root directory the packages are resolved from
  * @param packages package names, `'@scope/*'` for every package of the scope
+ * @returns `dirs`, the package directories, and `missing`, the listed packages and scopes found in no `node_modules`
  */
-export function packageDirs(root: string, packages: string[]): string[] {
-  return packages.flatMap((pkg) => {
-    if (!pkg.endsWith('/*')) return [resolve(root, 'node_modules', pkg)];
-    const scopeDir = resolve(root, 'node_modules', pkg.slice(0, -2));
-    if (!existsSync(scopeDir)) return [];
-    return readdirSync(scopeDir).map((name) => join(scopeDir, name));
-  });
+export function packageDirs(root: string, packages: string[]): { dirs: string[]; missing: string[] } {
+  const searched = nodeModulesDirs(root);
+  const found = new Map<string, string>();
+  const missing: string[] = [];
+  for (const pkg of packages) {
+    const names = pkg.endsWith('/*')
+      ? [
+          ...new Set(
+            searched.flatMap((nodeModules) => {
+              const scopeDir = join(nodeModules, pkg.slice(0, -2));
+              return existsSync(scopeDir) ? readdirSync(scopeDir).map((name) => `${pkg.slice(0, -2)}/${name}`) : [];
+            }),
+          ),
+        ]
+      : [pkg];
+    let any = false;
+    for (const name of names) {
+      const dir = searched.map((nodeModules) => join(nodeModules, name)).find((path) => existsSync(path));
+      if (dir) {
+        any = true;
+        found.set(name, dir);
+      }
+    }
+    if (!any) missing.push(pkg);
+  }
+  return { dirs: [...found.values()], missing };
 }
