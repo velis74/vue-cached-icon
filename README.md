@@ -254,7 +254,8 @@ dot. A package is scanned as installed, i.e. its built files.
 The SVGs are downloaded when the build or the dev server starts, from the same jsDelivr URLs the built-in providers
 use, with the version from `versions`. Every download is stored in `cacheDir`, and a stored SVG is not downloaded
 again: later builds need no network, and with `latest` the version downloaded first stays until the directory is
-removed. A `cacheDir` in the repository makes builds from a fresh checkout work without the network as well.
+removed. A download is stored under its name only once it is complete, so an interrupted or parallel build leaves
+no partial file. A `cacheDir` in the repository makes builds from a fresh checkout work without the network as well.
 
 * A listed name that is not a name of a built-in provider, or whose icon does not exist (HTTP 404), fails the build.
 * A scanned name whose icon does not exist is left out with a warning: a string such as the CSS class `'mdi-spin'`

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -7,6 +7,19 @@ import { build, type Rollup } from 'vite';
 import { vi } from 'vitest'; // the rest are handled by globals: true
 
 import { cachedIcons, type CachedIconsOptions } from './plugin';
+
+/** `rename.fail` makes the plugin's `renameSync` throw, as a build killed before it renames */
+const rename = vi.hoisted(() => ({ fail: false }));
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...fs,
+    renameSync: (...args: Parameters<typeof fs.renameSync>) => {
+      if (rename.fail) throw new Error('killed');
+      fs.renameSync(...args);
+    },
+  };
+});
 
 const svgOf = (url: string) => `<svg viewBox="0 0 24 24"><path d="M0 0"/><desc>${url}</desc></svg>`;
 
@@ -122,6 +135,25 @@ describe('cachedIcons Vite plugin', () => {
     } finally {
       cdn.mockReset();
     }
+  });
+
+  it('writes a cached SVG under its name only once it is complete', async () => {
+    const dir = join(root, 'node_modules/.cache/vue-cached-icon/mdi@latest');
+    rename.fail = true;
+    try {
+      await expect(buildApp({ icons: ['mdi-account'], sources: [] })).rejects.toThrow('killed');
+    } finally {
+      rename.fail = false;
+    }
+    expect(readdirSync(dir)).toStrictEqual([]);
+  });
+
+  it('ignores a leftover temporary file in the cache', async () => {
+    const dir = join(root, 'node_modules/.cache/vue-cached-icon/mdi@latest');
+    write('node_modules/.cache/vue-cached-icon/mdi@latest/.account.svg.1-x.tmp', '');
+    const { icons } = await buildApp({ icons: ['mdi-account'], sources: [] });
+    expect(icons['mdi-account']).toBe(svgOf('https://cdn.jsdelivr.net/npm/@mdi/svg@latest/svg/account.svg'));
+    expect(readdirSync(dir).sort()).toStrictEqual(['.account.svg.1-x.tmp', 'account.svg']);
   });
 
   it('uses the cache directory it is given', async () => {

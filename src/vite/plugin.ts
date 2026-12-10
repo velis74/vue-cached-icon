@@ -1,6 +1,6 @@
 /// <reference types="node" />
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 
 import type { Plugin } from 'vite';
 
@@ -62,8 +62,15 @@ export function cachedIcons(options: CachedIconsOptions = {}): Plugin {
       svg = await response.text();
       if (!/<svg[\s>]/i.test(svg)) throw new Error(`Response from "${url}" is not SVG`);
     }
+    // written to a temporary file and renamed, so an interrupted or parallel build never leaves a partial file
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, svg);
+    const temp = join(dirname(file), `.${basename(file)}.${process.pid}-${Math.random().toString(36).slice(2)}.tmp`);
+    try {
+      writeFileSync(temp, svg);
+      renameSync(temp, file);
+    } finally {
+      rmSync(temp, { force: true });
+    }
     return svg;
   };
 
