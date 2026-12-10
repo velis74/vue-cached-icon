@@ -1,8 +1,9 @@
 import { renderToString } from '@vue/server-renderer';
 import { vi } from 'vitest'; // the rest are handled by globals: true
-import { createSSRApp, h } from 'vue';
+import { createSSRApp, h, nextTick } from 'vue';
 
 import CachedIcon from './cached-icon.vue';
+import { clearProvidedIcons, provideIcons } from './provided';
 
 const { get } = vi.hoisted(() => ({ get: vi.fn(async () => ({ data: '<svg id="kladivo"></svg>' })) }));
 vi.mock('axios', () => ({ default: { get } }));
@@ -70,6 +71,33 @@ describe('CachedIcon server-side rendering', () => {
     } finally {
       warn.mockRestore();
       error.mockRestore();
+    }
+  });
+
+  it('renders an empty wrapper for a provided icon and hydrates it without a mismatch', async () => {
+    provideIcons({ 'mdi-magnify': '<svg id="provided"></svg>' });
+    try {
+      const props = { name: 'mdi-magnify' };
+      const html = await render(props);
+      expect(html).toBe('<span aria-hidden="true" class="cached-icon-wrapper"></span>');
+      const container = document.createElement('div');
+      container.innerHTML = html;
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const app = createSSRApp({ render: () => h(CachedIcon, props) });
+        app.mount(container);
+        expect([...warn.mock.calls, ...error.mock.calls].flat().join('\n')).not.toMatch(/hydration/i);
+        await nextTick();
+        expect(container.querySelector('svg#provided')).not.toBeNull();
+        app.unmount();
+      } finally {
+        warn.mockRestore();
+        error.mockRestore();
+      }
+      expect(get).not.toHaveBeenCalled();
+    } finally {
+      clearProvidedIcons();
     }
   });
 

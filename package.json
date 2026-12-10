@@ -1,14 +1,14 @@
 {
   "name": "vue-cached-icon",
-  "version": "3.3.1",
+  "version": "3.4.0",
   "description": "Caching asynchronous icons loader for Vue. Supports Ionicons, Material Design Icons, Font Awesome, custom providers, SVG literals and URLs. Renders sanitised SVG with currentColor support, also renders raster image URLs directly.",
   "author": "Jure Erznožnik <jure.erznoznik@velis.si>",
   "type": "module",
   "scripts": {
     "dev": "npm run dev --workspace=demo",
     "demo:build": "npm run build --workspace=demo --",
-    "build": "vite build && vue-tsc --noEmit",
-    "test": "vitest run --coverage",
+    "build": "vite build && vite build -c vite.plugin.config.ts && vue-tsc --noEmit",
+    "test": "vitest run --coverage --project jsdom --project \"browser (chromium)\" && vitest run --project \"browser (firefox)\"",
     "lint": "node scripts/lint.mjs"
   },
   "main": "dist/vue-cached-icon.umd.cjs",
@@ -18,6 +18,14 @@
       "types": "./dist/vue-cached-icon.vue.d.ts",
       "import": "./dist/vue-cached-icon.js",
       "require": "./dist/vue-cached-icon.umd.cjs"
+    },
+    "./vite": {
+      "types": "./dist/vite/plugin.d.ts",
+      "import": "./dist/vite.js",
+      "require": "./dist/vite.cjs"
+    },
+    "./vite/client": {
+      "types": "./dist/vite/client.d.ts"
     }
   },
   "files": [
@@ -51,7 +59,13 @@
   "peerDependencies": {
     "axios": "^1.1.3",
     "isomorphic-dompurify": "^2.28.0",
-    "vue": "^3.2.43"
+    "vue": "^3.2.43",
+    "vite": ">=5"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^24.5.2",

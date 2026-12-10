@@ -9,6 +9,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useAttrs, watch } from 'vue'
 import './inject-styles'; // installs the default icon styling, once per module
 import { globalCache, IconDefOrPromise, ResolvedIconGetResponse } from './cache';
 import { IconLoadError, registerFailedIcon, toIconLoadError } from './failures';
+import { providedIcon } from './provided';
 import { resolveProviderUrl } from './providers';
 import { augment } from './svg-augment';
 
@@ -99,10 +100,16 @@ const loadSVG = async (attempt = 1) => {
   cancelRetry();
   if (!name) return; // Name is not defined, so don't render anything
   imgSrc.value = '';
-  loadedSvg.value = '&hellip;'; // ellipsis while we're loading
   try {
+    // a provided icon and an icon already loaded render right away, without the ellipsis
+    const ready = providedIcon(name) ?? globalCache.peek(name);
+    if (ready !== undefined) {
+      setLoadedSVG(name, ready);
+      return;
+    }
+    loadedSvg.value = '&hellip;'; // ellipsis while we're loading
     if (globalCache.check(name)) {
-      // icon is already in cache, as augmented markup or a promise of it
+      // icon is loading, as a promise of augmented markup
       const svg = await globalCache.get(name);
       if (load !== latestLoad) return; // a later load has started
       setLoadedSVG(name, svg as string);

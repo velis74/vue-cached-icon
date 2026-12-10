@@ -15,6 +15,12 @@ class Cache {
     return !!res;
   }
 
+  /** Returns the entry when it is loaded markup, otherwise undefined */
+  peek(key: string): string | undefined {
+    const res = this.cache[key];
+    return typeof res === 'string' ? res : undefined;
+  }
+
   async get(key: string) {
     const res = this.cache[key];
     if (res instanceof Error) throw res;

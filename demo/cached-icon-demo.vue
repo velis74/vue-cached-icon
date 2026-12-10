@@ -33,6 +33,13 @@
       all.
     </p>
     <p>
+      Bundled icons: the demo's Vite config lists them for the <code>cachedIcons</code> plugin, so they are part of the
+      demo bundle and render without a request, also offline.<br />
+      <cached-icon class="bigger" name="mdi-magnify" />
+      <cached-icon class="bigger" name="ion-cloud-offline-outline" />
+      <cached-icon class="bigger" name="fa-star" />
+    </p>
+    <p>
       Icon, loaded from a custom url.<br />
       <cached-icon class="bigger" name="https://www.velis.si/images/logo_text.svg" />
     </p>

@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["./src/*", "./demo/*", "eslint.config.js", "vite.config.ts"],
+  "include": ["./src/**/*", "./demo/*", "eslint.config.js", "vite.config.ts", "vite.plugin.config.ts"],
   "exclude": ["dist", "coverage"]
 }
