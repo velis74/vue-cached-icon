@@ -10,7 +10,8 @@ export default defineConfig({
     dts({
       tsconfigPath: './tsconfig.build.json',
       entryRoot: 'src',
-      include: ['src/vite/plugin.ts', 'src/vite/collect.ts', 'src/cdn.ts'],
+      // the declarations of plugin.ts import nothing of the package's own; the other modules ship no declarations
+      include: ['src/vite/plugin.ts'],
       insertTypesEntry: false,
       compilerOptions: { declarationMap: false },
     }),
