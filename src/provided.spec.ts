@@ -5,6 +5,7 @@ import { nextTick } from 'vue';
 import { globalCache } from './cache';
 import CachedIcon from './cached-icon.vue';
 import { clearProvidedIcons, provideIcons } from './provided';
+import { iconProviders, registerIconProvider } from './providers';
 
 const { get } = vi.hoisted(() => ({ get: vi.fn(async () => ({ data: '<svg id="fetched"></svg>' })) }));
 vi.mock('axios', () => ({ default: { get } }));
@@ -59,6 +60,23 @@ describe('provideIcons', () => {
     await nextTick();
     expect(icon.find('svg#provided').exists()).toBe(true);
     expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders a provided icon also when a provider is registered for its prefix', async () => {
+    const mdi = iconProviders.mdi;
+    registerIconProvider('mdi', (name) => `/own-icons/${name}.svg`);
+    try {
+      provideIcons({ 'mdi-magnify': '<svg id="provided"></svg>' });
+      const provided = mount(CachedIcon, { props: { name: 'mdi-magnify' } });
+      const other = mount(CachedIcon, { props: { name: 'mdi-account' } });
+      await flushPromises();
+      expect(provided.find('svg#provided').exists()).toBe(true);
+      expect(other.find('svg#fetched').exists()).toBe(true);
+      expect(get).toHaveBeenCalledTimes(1);
+      expect(get).toHaveBeenCalledWith('/own-icons/account.svg');
+    } finally {
+      iconProviders.mdi = mdi;
+    }
   });
 
   it('replaces the SVG of a name provided again', async () => {

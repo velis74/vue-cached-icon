@@ -192,6 +192,9 @@ app.mount('#app');
 
 * A provided name is never fetched. Any name can be provided: a provider-prefixed name, a URL or a name of a
   registered provider. Names that are not provided load as before.
+* A provided icon takes precedence over a provider registered for its prefix: after
+  `registerIconProvider('mdi', …)`, a provided `mdi-magnify` (e.g. bundled by the [Vite plugin](#vite-plugin)) renders
+  the provided SVG, and only names that are not provided load from the registered provider.
 * The SVG is sanitised and augmented like a fetched one, in the browser, when an icon first shows it.
 * An icon with a provided name renders on mount, without the `…` of a loading icon. During server-side rendering it
   renders the empty wrapper, like every icon (see [Server-side rendering](#server-side-rendering)).
