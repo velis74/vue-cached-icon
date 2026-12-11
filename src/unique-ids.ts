@@ -70,12 +70,14 @@ function rewriteIdSelectors(css: string, rename: Rename): string {
       i++;
     } else if (character === '#') {
       const [end, id] = readCssName(css, i + 1);
-      const target = id ? rename(id) : undefined;
-      // a renamed id extends the original one, so the suffix follows the name as written, escapes included
-      if (target !== undefined) prelude.push([end, target.slice(id.length)]);
+      if (id) prelude.push([end, id]);
       i = Math.max(end, i + 1);
     } else if (character === '{') {
-      insertions.push(...prelude);
+      for (const [end, id] of prelude) {
+        const target = rename(id);
+        // a renamed id extends the original one, so the suffix follows the name as written, escapes included
+        if (target !== undefined) insertions.push([end, target.slice(id.length)]);
+      }
       prelude = [];
       i++;
     } else if (character === ';' || character === '}') {
@@ -145,6 +147,20 @@ function rewriteReferences(elements: Element[], rename: Rename): void {
       if (rewritten !== text) element.textContent = rewritten;
     }
   }
+}
+
+/**
+ * Tells whether any of `elements` refers to the id `id` in a way `uniqueIds` rewrites
+ * @param elements the elements of an SVG
+ * @param id the id
+ */
+export function referencesId(elements: Element[], id: string): boolean {
+  let found = false;
+  rewriteReferences(elements, (reference) => {
+    if (reference === id) found = true;
+    return undefined;
+  });
+  return found;
 }
 
 /**

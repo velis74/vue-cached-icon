@@ -14,13 +14,13 @@ source.
 * Renders sanitised SVG
 * Gives every rendered icon its own element ids: the `id` of the root `<svg>` (`id="mdi-account"` in MDI icons) is
   removed, and the ids inside the SVG get a suffix unique to the rendered icon (`grad` → `grad_ci3`), with the
-  references to them in the same SVG rewritten: `href` / `xlink:href="#id"`; `url(#id)` in any letter case in
-  attributes and `<style>`; `#id` selectors in `<style>` (a `#name` in a declaration, such as `fill: #abc`, is a colour
-  and stays); the ids of SMIL `begin` / `end` values (`a.end`, `a.begin+1s`, `a.click`); the ARIA id attributes
-  `aria-actions`, `aria-activedescendant`, `aria-controls`, `aria-describedby`, `aria-details`, `aria-errormessage`,
-  `aria-flowto`, `aria-labelledby`, `aria-owns`. An icon shown several times does not repeat ids in the document, and
-  each copy uses its own gradients, clip paths and symbols. An id in a CSS string (`[href="#a"]`) is not rewritten. A
-  root id the SVG references is kept and renamed like the others.
+  references to them in the same SVG rewritten: `href` / `xlink:href="#id"`; `url(#id)` in any letter case in attributes
+  and `<style>`; `#id` selectors in `<style>` (a `#name` in a declaration, such as `fill: #abc`, is a colour and stays);
+  the ids of SMIL `begin` / `end` values (`a.end`, `a.begin+1s`, `a.click`); the ARIA id attributes `aria-actions`,
+  `aria-activedescendant`, `aria-controls`, `aria-describedby`, `aria-details`, `aria-errormessage`, `aria-flowto`,
+  `aria-labelledby`, `aria-owns`. An icon shown several times does not repeat ids in the document, and each copy uses
+  its own gradients, clip paths and symbols. An id in a CSS string (`[href="#a"]`) is not rewritten. A root id the SVG
+  refers to through one of these references is kept and renamed like the others.
 * Also renders raster images (png, jpg, jpeg, gif, webp, bmp, ico, avif), recognised by their URL's extension and
   handed straight to the browser, unsanitised, since there's no markup for DOMPurify to sanitise
 * Rejects a URL that resolves to neither a raster image nor a valid SVG

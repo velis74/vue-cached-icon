@@ -3,7 +3,8 @@
 ## 3.4.1 (2026-12-11)
 
 - The `id` of an SVG's root element (`id="mdi-account"` in MDI icons) is removed when the icon is sanitised, unless the
-  SVG references it. An icon shown several times no longer repeats that id in the document.
+  SVG refers to it through one of the references listed below (an `#id` elsewhere, such as the colour `#aabbcc`, does
+  not keep it). An icon shown several times no longer repeats that id in the document.
 - Every rendered icon gives the ids inside its SVG a suffix of its own (`grad` → `grad_ci3`) and rewrites the references
   to them within the SVG (`href` / `xlink:href="#id"`, `url(#id)` in any letter case in attributes and `<style>`, `#id`
   selectors in `<style>`, the ids of SMIL `begin` / `end` values, the ids in the ARIA attributes `aria-actions`,
