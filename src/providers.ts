@@ -1,10 +1,12 @@
+import { builtInIconUrl } from './cdn';
+
 export type IconProvidersRegistry = Record<string, (name: string) => string>;
 
 /** Registered providers by prefix: ion (Ionicons), mdi (Material Design Icons), fa (Font Awesome, solid) */
 export const iconProviders: IconProvidersRegistry = {
-  ion: (name: string) => `https://cdn.jsdelivr.net/npm/ionicons@latest/dist/svg/${name}.svg`,
-  mdi: (name: string) => `https://cdn.jsdelivr.net/npm/@mdi/svg@latest/svg/${name}.svg`,
-  fa: (name: string) => `https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@latest/svgs/solid/${name}.svg`,
+  ion: (name: string) => builtInIconUrl('ion', name),
+  mdi: (name: string) => builtInIconUrl('mdi', name),
+  fa: (name: string) => builtInIconUrl('fa', name),
 };
 
 /**

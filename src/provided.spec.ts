@@ -1,0 +1,114 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { vi } from 'vitest'; // the rest are handled by globals: true
+import { nextTick } from 'vue';
+
+import { globalCache } from './cache';
+import CachedIcon from './cached-icon.vue';
+import { clearProvidedIcons, provideIcons } from './provided';
+import { iconProviders, registerIconProvider } from './providers';
+
+const { get } = vi.hoisted(() => ({ get: vi.fn(async () => ({ data: '<svg id="fetched"></svg>' })) }));
+vi.mock('axios', () => ({ default: { get } }));
+
+const PROVIDED = '<svg viewBox="0 0 24 24"><title>Magnify</title><script>alert(1)</script><path d="M1 1"/></svg>';
+
+describe('provideIcons', () => {
+  beforeEach(() => {
+    get.mockClear();
+    globalCache.clear();
+    clearProvidedIcons();
+  });
+
+  it('renders a provided icon on mount, without a request and without the ellipsis', async () => {
+    provideIcons({ 'mdi-magnify': PROVIDED });
+    const icon = mount(CachedIcon, { props: { name: 'mdi-magnify' } });
+    await nextTick();
+    expect(icon.find('svg path').exists()).toBe(true);
+    expect(icon.html()).not.toContain('…');
+    expect(icon.emitted('icon-loaded')).toStrictEqual([['mdi-magnify']]);
+    await flushPromises();
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('sanitises and augments a provided icon like a fetched one', async () => {
+    provideIcons({ 'mdi-magnify': PROVIDED });
+    const icon = mount(CachedIcon, { props: { name: 'mdi-magnify' } });
+    await nextTick();
+    const svg = icon.find('svg');
+    expect(svg.find('title').exists()).toBe(false);
+    expect(svg.find('script').exists()).toBe(false);
+    expect(svg.attributes('fill')).toBe('currentColor');
+    expect(svg.attributes('width')).toBe('1em');
+  });
+
+  it('provides any name, also a URL, and fetches the names it does not provide', async () => {
+    provideIcons({ '/icons/logo.svg': '<svg id="logo"></svg>' });
+    const logo = mount(CachedIcon, { props: { name: '/icons/logo.svg' } });
+    const other = mount(CachedIcon, { props: { name: '/icons/other.svg' } });
+    await flushPromises();
+    expect(logo.find('svg#logo').exists()).toBe(true);
+    expect(other.find('svg#fetched').exists()).toBe(true);
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledWith('/icons/other.svg');
+  });
+
+  it('uses the provided SVG instead of one fetched earlier for icons shown later', async () => {
+    mount(CachedIcon, { props: { name: 'mdi-magnify' } });
+    await flushPromises();
+    provideIcons({ 'mdi-magnify': '<svg id="provided"></svg>' });
+    const icon = mount(CachedIcon, { props: { name: 'mdi-magnify' } });
+    await nextTick();
+    expect(icon.find('svg#provided').exists()).toBe(true);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders a provided icon also when a provider is registered for its prefix', async () => {
+    const mdi = iconProviders.mdi;
+    registerIconProvider('mdi', (name) => `/own-icons/${name}.svg`);
+    try {
+      provideIcons({ 'mdi-magnify': '<svg id="provided"></svg>' });
+      const provided = mount(CachedIcon, { props: { name: 'mdi-magnify' } });
+      const other = mount(CachedIcon, { props: { name: 'mdi-account' } });
+      await flushPromises();
+      expect(provided.find('svg#provided').exists()).toBe(true);
+      expect(other.find('svg#fetched').exists()).toBe(true);
+      expect(get).toHaveBeenCalledTimes(1);
+      expect(get).toHaveBeenCalledWith('/own-icons/account.svg');
+    } finally {
+      iconProviders.mdi = mdi;
+    }
+  });
+
+  it('replaces the SVG of a name provided again', async () => {
+    provideIcons({ 'mdi-magnify': '<svg id="first"></svg>' });
+    provideIcons({ 'mdi-magnify': '<svg id="second"></svg>' });
+    const icon = mount(CachedIcon, { props: { name: 'mdi-magnify' } });
+    await nextTick();
+    expect(icon.find('svg#second').exists()).toBe(true);
+  });
+
+  it('switches to a provided icon when the name changes', async () => {
+    provideIcons({ 'mdi-magnify': '<svg id="magnify"></svg>' });
+    const icon = mount(CachedIcon, { props: { name: '/icons/other.svg' } });
+    await flushPromises();
+    await icon.setProps({ name: 'mdi-magnify' });
+    await nextTick();
+    expect(icon.find('svg#magnify').exists()).toBe(true);
+  });
+
+  it('rejects a value that is not SVG markup and provides none of the icons', async () => {
+    expect(() => provideIcons({ 'mdi-ok': '<svg id="ok"></svg>', 'mdi-bad': 'not an svg' })).toThrow(TypeError);
+    mount(CachedIcon, { props: { name: 'mdi-ok' } });
+    await flushPromises();
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders an icon loaded earlier on mount, without the ellipsis', async () => {
+    mount(CachedIcon, { props: { name: '/icons/other.svg' } });
+    await flushPromises();
+    const icon = mount(CachedIcon, { props: { name: '/icons/other.svg' } });
+    await nextTick();
+    expect(icon.find('svg#fetched').exists()).toBe(true);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+});

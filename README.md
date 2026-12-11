@@ -21,6 +21,8 @@ source.
   * 'fa-*': loads from font-awesome repository
 * Register your own repositories using `registerIconProvider(prefix: string, urlBuilder: (name: string) => string)`
 * Caches loaded icons: an icon that has loaded is requested only once as long as the app is running
+* Bundles icons by name for use without the network: `provideIcons` and a Vite plugin that collects the names, see
+  [Bundled icons](#bundled-icons)
 * Retries icons that fail to load for a reason that may pass, see [Failed loads](#failed-loads)
 * Applies currentColor to icons: if colour is not otherwise specified, icons have the same colour as the surrounding text
 * Sizes icons to the surrounding text by default, see [Sizing and styling](#sizing-and-styling)
@@ -62,7 +64,8 @@ npm install --save vue-cached-icon
 The component emits `icon-loaded` with the icon name when it sets the icon's content; the DOM shows the icon after
 Vue's next update (`await nextTick()`).
 
-Besides `CachedIcon`, `registerIconProvider` and `retryFailedIcons` (see [Failed loads](#failed-loads)) the package
+Besides `CachedIcon`, `registerIconProvider`, `retryFailedIcons` (see [Failed loads](#failed-loads)) and
+`provideIcons` (see [Bundled icons](#bundled-icons)) the package
 exports `resolveProviderUrl(name)`, which returns the URL a name resolves to, `iconProviders`, the registry of
 providers by prefix, its type `IconProvidersRegistry` (`Record<string, (name: string) => string>`), and `augment(svg)`,
 the sanitisation and `currentColor` processing applied to every SVG.
@@ -171,6 +174,103 @@ An SVG keeps its own size with the class `cached-icon-own-size` on the component
 
 The SVG then renders at its `width` / `height` attributes and the wrapper takes the size of the SVG. A dimension the SVG
 does not declare stays `1em` of the icon size. A raster image with this class renders at its natural size.
+
+## Bundled icons
+
+An icon loaded by name needs the network the first time it is shown. An app that shows icons without the network (an
+installed app offline, e.g. with Capacitor) bundles their SVGs, as icon libraries that import SVG files into the bundle
+do, and keeps using the names. `provideIcons` supplies the SVG of icons by name:
+
+```javascript
+import { provideIcons } from 'vue-cached-icon';
+import magnify from '@mdi/svg/svg/magnify.svg?raw';
+import logo from './assets/logo.svg?raw';
+
+provideIcons({ 'mdi-magnify': magnify, '/images/logo.svg': logo });
+app.mount('#app');
+```
+
+* A provided name is never fetched. Any name can be provided: a provider-prefixed name, a URL or a name of a
+  registered provider. Names that are not provided load as before.
+* A provided icon takes precedence over a provider registered for its prefix: after
+  `registerIconProvider('mdi', …)`, a provided `mdi-magnify` (e.g. bundled by the [Vite plugin](#vite-plugin)) renders
+  the provided SVG, and only names that are not provided load from the registered provider.
+* The SVG is sanitised and augmented like a fetched one, in the browser, when an icon first shows it.
+* An icon with a provided name renders on mount, without the `…` of a loading icon. During server-side rendering it
+  renders the empty wrapper, like every icon (see [Server-side rendering](#server-side-rendering)).
+* Provide the icons before the icons that show them mount, e.g. before `app.mount()`. An icon shown already keeps its
+  content; icons shown later use the provided SVG. A name provided again replaces its SVG.
+* A value that is not SVG markup throws a `TypeError`, and none of the icons of that call is provided.
+
+### Vite plugin
+
+The plugin `cachedIcons` (`vue-cached-icon/vite`, Vite 5 or later) collects the names of the built-in providers'
+icons that an app uses, downloads their SVGs at build time and serves them as the module `virtual:cached-icons`:
+
+```javascript
+// vite.config.js
+import vue from '@vitejs/plugin-vue';
+import { defineConfig } from 'vite';
+import { cachedIcons } from 'vue-cached-icon/vite';
+
+export default defineConfig({
+  plugins: [
+    vue(),
+    cachedIcons({
+      icons: ['mdi-magnify'], // names the scan does not find
+      packages: ['@dynamicforms/*'], // libraries that use icon names
+      versions: { mdi: '7.4.47' },
+    }),
+  ],
+});
+```
+
+```javascript
+// main.js
+import icons from 'virtual:cached-icons';
+import { provideIcons } from 'vue-cached-icon';
+
+provideIcons(icons);
+```
+
+In TypeScript, the module's type comes from `/// <reference types="vue-cached-icon/vite/client" />`, e.g. in
+`env.d.ts`.
+
+Options:
+
+* `icons`: names to bundle (`mdi-magnify`, `ion-warning`, `fa-house`).
+* `sources`: directories, relative to the Vite root, scanned for names. Default `['src']`; `[]` scans nothing.
+* `packages`: installed packages scanned for names; `'@scope/*'` scans every package of the scope. A package is
+  resolved as Node resolves it from the Vite root: from `node_modules` of the root or of a parent directory (e.g.
+  dependencies hoisted to the root of a workspace), the nearest first. A listed package or scope found in none of them
+  fails the build.
+* `versions`: npm version or dist-tag of each built-in provider's icon package (`ion`: `ionicons`, `mdi`: `@mdi/svg`,
+  `fa`: `@fortawesome/fontawesome-free`). Default `latest`.
+* `cacheDir`: directory of the downloaded SVGs, relative to the Vite root. Default
+  `node_modules/.cache/vue-cached-icon`.
+
+A scan finds every quoted string (`'…'`, `"…"` or `` `…` ``) that is a whole name of a built-in provider: `ion-`,
+`mdi-` or `fa-` followed by lowercase letters, digits and dashes. It reads `.vue`, `.js`, `.mjs`, `.cjs`, `.jsx`,
+`.ts`, `.mts`, `.cts` and `.tsx` files, except `.d.ts`, and skips `node_modules` and directories starting with a
+dot. A package is scanned as installed, i.e. its built files.
+
+The SVGs are downloaded when the build or the dev server starts, from the same jsDelivr URLs the built-in providers
+use, with the version from `versions`. Every download is stored in `cacheDir`, and a stored SVG is not downloaded
+again: later builds need no network, and with `latest` the version downloaded first stays until the directory is
+removed. A download is stored under its name only once it is complete, so an interrupted or parallel build leaves
+no partial file. A `cacheDir` in the repository makes builds from a fresh checkout work without the network as well.
+
+* A listed name that is not a name of a built-in provider, or whose icon does not exist (HTTP 404), fails the build.
+* A scanned name whose icon does not exist is left out with a warning: a string such as the CSS class `'mdi-spin'`
+  matches the pattern. The 404 is stored like an SVG.
+* Any other HTTP error, a network error and a response that is not SVG fail the build.
+
+Limits:
+
+* A name built at run time (`` `mdi-${name}` ``, a name from the server) is not found by the scan: list it in `icons`.
+* Icons of registered providers are not collected: provide them with `provideIcons` (e.g. `?raw` imports).
+* The dev server collects the names when it starts; a name added later is found after a restart and loads from the
+  network until then.
 
 ## Server-side rendering
 

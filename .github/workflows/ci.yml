@@ -16,8 +16,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      # the stylesheet specs run in Chromium (vitest browser mode)
-      - run: npx playwright install --with-deps chromium
+      # the browser specs run in Chromium and Firefox (vitest browser mode); v8 coverage is measured in Chromium only
+      - run: npx playwright install --with-deps chromium firefox
       # eslint, markdownlint and vue-tsc, report only.
       - run: npm run lint
       - run: npm test

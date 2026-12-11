@@ -1,0 +1,110 @@
+name: Publish
+
+# A version tag (`v3.4.0`, pushed by the `publish` tool) publishes the npm package through trusted publishing: npm
+# trusts this workflow file in the `release` environment, and the repository holds no registry token. A GitHub release
+# with the version's CHANGELOG section follows once the package is published.
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        name: Tag matches the package version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          npm_version=$(node -p "require('./package.json').version")
+          if [ "$npm_version" != "$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME, package.json version $npm_version"
+            exit 1
+          fi
+          awk -v heading="## $version " 'index($0, heading) == 1 { found = 1 } END { exit !found }' CHANGELOG.md ||
+            { echo "::error::CHANGELOG.md has no section $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          case "$version" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      # `dist/` is the output directory of `vite build`, which empties it; the package goes to `packages/`, which
+      # `npm pack` does not create.
+      - run: mkdir -p packages && npm pack --pack-destination packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-packages
+          path: packages/
+
+  npm:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-packages
+          path: packages/
+      # Trusted publishing needs npm 11.5.1 or later; Node 24 ships it.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      # A prerelease is published under the dist-tag `next`, so `latest` stays on the last stable version. A version
+      # already on npm is skipped, so a re-run finishes.
+      - env:
+          VERSION: ${{ needs.build.outputs.version }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: |
+          if [ -n "$(npm view "vue-cached-icon@$VERSION" version 2>/dev/null)" ]; then
+            echo "vue-cached-icon@$VERSION is already on npm"
+            exit 0
+          fi
+          tag=latest
+          [ "$PRERELEASE" = true ] && tag=next
+          # The leading `./` makes npm read a file path; `packages/x.tgz` is read as the GitHub repository `packages/x`.
+          npm publish "./packages/vue-cached-icon-$VERSION.tgz" --tag "$tag"
+
+  release:
+    needs: [build, npm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-packages
+          path: packages/
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: |
+          awk -v heading="## $VERSION " '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          flags=()
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" packages/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" packages/* --verify-tag --title "$VERSION" --notes-file notes.md \
+              "${flags[@]}"
+          fi

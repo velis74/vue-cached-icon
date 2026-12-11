@@ -14,4 +14,9 @@ export default [
     files: ['scripts/**/*.mjs'],
     languageOptions: { globals: { process: 'readonly' } },
   },
+  {
+    // the Vite plugin runs in Node at build time
+    files: ['src/vite/**/*.ts'],
+    languageOptions: { globals: { process: 'readonly', fetch: 'readonly' } },
+  },
 ];

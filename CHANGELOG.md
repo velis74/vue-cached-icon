@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.4.0 (2026-12-10)
+
+- `provideIcons({ [name]: svg })` supplies the SVG of icons by name: a provided name is never fetched, so the icon
+  renders without the network. The SVG is sanitised and augmented like a fetched one.
+- The Vite plugin `cachedIcons` (`vue-cached-icon/vite`) collects the icon names of the built-in providers from the
+  listed names, the app's sources and the listed packages, downloads their SVGs at build time into a cache directory
+  and serves them as the module `virtual:cached-icons` for `provideIcons`. Types of the module:
+  `vue-cached-icon/vite/client`. Optional peer dependency `vite` (5 or later).
+- An icon whose SVG is provided or loaded already renders on mount, without the `…` of a loading icon.
+
 ## 3.3.1 (2026-11-30)
 
 - The rules that size the wrapper are no longer in the cascade layer `cached-icon`: they are unlayered class rules,
