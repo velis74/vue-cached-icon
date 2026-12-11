@@ -12,6 +12,13 @@ source.
 ## Features
 
 * Renders sanitised SVG
+* Gives every rendered icon its own element ids: the `id` of the root `<svg>` (`id="mdi-account"` in MDI icons) is
+  removed, and the ids inside the SVG get a suffix unique to the rendered icon (`grad` → `grad-ci3`), with the
+  references to them in the same SVG rewritten (`href` / `xlink:href="#id"`, `url(#id)` in attributes and `<style>`,
+  `aria-labelledby`, `aria-describedby`, `aria-controls`, `aria-owns`). An icon shown several times does not repeat ids
+  in the document, and each copy uses its own gradients, clip paths and symbols. References in other places (SMIL
+  timing such as `begin="a.end"`, CSS `#id` selectors) are not rewritten. A root id the SVG references is kept and
+  renamed like the others.
 * Also renders raster images (png, jpg, jpeg, gif, webp, bmp, ico, avif), recognised by their URL's extension and
   handed straight to the browser, unsanitised, since there's no markup for DOMPurify to sanitise
 * Rejects a URL that resolves to neither a raster image nor a valid SVG
@@ -68,7 +75,8 @@ Besides `CachedIcon`, `registerIconProvider`, `retryFailedIcons` (see [Failed lo
 `provideIcons` (see [Bundled icons](#bundled-icons)) the package
 exports `resolveProviderUrl(name)`, which returns the URL a name resolves to, `iconProviders`, the registry of
 providers by prefix, its type `IconProvidersRegistry` (`Record<string, (name: string) => string>`), and `augment(svg)`,
-the sanitisation and `currentColor` processing applied to every SVG.
+the sanitisation and `currentColor` processing applied to every SVG (the per-icon renaming of ids happens when an icon
+renders and is not part of `augment`).
 
 ### Props
 

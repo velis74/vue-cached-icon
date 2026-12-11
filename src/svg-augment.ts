@@ -6,7 +6,8 @@ let hookRegistered = false;
  * Prepares an SVG string for inline rendering: removes its <title>, paints it in currentColor unless it mentions
  * currentColor already, gives it a viewBox from its width / height where it declares none, sizes it to 1em where it
  * declares no width / height, and sanitises it with DOMPurify, which
- * also removes elements referencing anything other than a fragment within the SVG (`href="#id"`).
+ * also removes elements referencing anything other than a fragment within the SVG (`href="#id"`). Removes the `id` of
+ * the root `<svg>` element unless the SVG references it.
  * @param svg SVG markup
  * @returns sanitised SVG markup
  */
@@ -54,5 +55,11 @@ export function augment(svg: string): string {
     .join('');
   if (inserted) result = result.replace(/<svg\b/i, `<svg${inserted}`);
   result = DOMPurify.sanitize(result, { USE_PROFILES: { svg: true }, ADD_TAGS: ['use'] });
+  // the root id (`id="mdi-account"`) would repeat in the document with every copy of the icon
+  const sanitisedOpenTag = /<svg\b[^>]*>/i.exec(result)?.[0] ?? '';
+  const rootId = /\sid="([^"]*)"/.exec(sanitisedOpenTag);
+  if (rootId && !result.includes(`#${rootId[1]}`)) {
+    result = result.replace(sanitisedOpenTag, sanitisedOpenTag.replace(rootId[0], ''));
+  }
   return result;
 }

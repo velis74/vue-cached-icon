@@ -14,7 +14,7 @@ vi.mock('axios', () => ({
       requestsCount += 1;
       if (url.includes('held')) return new Promise((resolve) => held.set(url, resolve));
       if (url.includes('failure')) throw new Error('bad url');
-      if (url.includes('test.svg')) return { data: '<svg id="kladivo"></svg>' };
+      if (url.includes('test.svg')) return { data: '<svg class="kladivo"></svg>' };
       if (url.includes('not-really-svg')) return { data: '\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR' };
       return {
         data:
@@ -149,7 +149,10 @@ describe('CachedIcon', () => {
     await flushPromises();
     expect(icon1.html()).toContain('puscica');
     expect(icon1.html()).not.toContain('evil'); // external references are stripped, internal ones stay
-    expect(icon1.html()).toContain('href="#peco"');
+    // the internal reference stays, renamed with the symbol it points to
+    const symbolId = icon1.find('symbol').attributes('id');
+    expect(symbolId).toMatch(/^peco-ci\d+$/);
+    expect(icon1.html()).toContain(`href="#${symbolId}"`);
   });
   it('strips the title and paints an icon without its own colours in currentColor', async () => {
     globalCache.clear();
@@ -170,7 +173,7 @@ describe('CachedIcon', () => {
     await flushPromises();
     const svg = icon1.find('svg');
     expect(svg.exists()).toBe(true);
-    expect(['p1', 'c1', 'r1'].map((id) => svg.find(`#${id}`).exists())).toStrictEqual([true, true, true]);
+    expect(['p1', 'c1', 'r1'].map((id) => svg.find(`[id^="${id}-ci"]`).exists())).toStrictEqual([true, true, true]);
     expect(svg.find('title').exists()).toBe(false);
     expect(icon1.html()).not.toContain('First');
     expect(icon1.html()).not.toContain('Second');
@@ -187,8 +190,8 @@ describe('CachedIcon', () => {
     await flushPromises();
     const svg = icon1.find('svg');
     expect(svg.exists()).toBe(true);
-    expect(svg.find('#p1').exists()).toBe(true);
-    expect(svg.find('#p2').exists()).toBe(true);
+    expect(svg.find('[id^="p1-ci"]').exists()).toBe(true);
+    expect(svg.find('[id^="p2-ci"]').exists()).toBe(true);
     expect(svg.find('title').exists()).toBe(false);
     expect(icon1.html()).not.toMatch(/Labelled|Spanning|lines/);
   });
@@ -211,7 +214,7 @@ describe('CachedIcon', () => {
     await flushPromises();
     const svg = icon1.find('svg');
     expect(svg.attributes('fill')).toBe(rootFill);
-    expect(svg.find('#p1').attributes('fill')).toBe(fill);
+    expect(svg.find('[id^="p1-ci"]').attributes('fill')).toBe(fill);
   });
   it('gives a size to icons that only declare a viewBox, and ships default styling', async () => {
     globalCache.clear();
@@ -332,7 +335,7 @@ describe('CachedIcon', () => {
     const root = icon1.element as HTMLElement;
     root.focus();
     expect(document.activeElement).toBe(root);
-    held.get('/held-focus.svg')!({ data: '<svg id="focused"></svg>' });
+    held.get('/held-focus.svg')!({ data: '<svg class="focused"></svg>' });
     await flushPromises();
     expect(icon1.html()).toContain('focused');
     await icon1.setProps({ name: '/images/photo.png' });
@@ -370,7 +373,7 @@ describe('CachedIcon', () => {
     await icon1.setProps({ name: '/test.svg' });
     await flushPromises();
     expect(icon1.html()).toContain('kladivo');
-    held.get('/held-a.svg')!({ data: '<svg id="icon-a"></svg>' });
+    held.get('/held-a.svg')!({ data: '<svg class="icon-a"></svg>' });
     await flushPromises();
     expect(icon1.html()).toContain('kladivo');
     expect(icon1.html()).not.toContain('icon-a');
@@ -394,7 +397,7 @@ describe('CachedIcon', () => {
     await flushPromises();
     await icon1.setProps({ name: '/held-c.svg' });
     await flushPromises();
-    held.get('/held-c.svg')!({ data: '<svg id="icon-c"></svg>' });
+    held.get('/held-c.svg')!({ data: '<svg class="icon-c"></svg>' });
     await flushPromises();
     expect(icon1.html()).toContain('icon-c');
     expect(icon1.emitted('icon-loaded')).toStrictEqual([['/test.svg'], ['/held-c.svg']]);

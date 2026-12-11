@@ -5,7 +5,7 @@ import { createSSRApp, h, nextTick } from 'vue';
 import CachedIcon from './cached-icon.vue';
 import { clearProvidedIcons, provideIcons } from './provided';
 
-const { get } = vi.hoisted(() => ({ get: vi.fn(async () => ({ data: '<svg id="kladivo"></svg>' })) }));
+const { get } = vi.hoisted(() => ({ get: vi.fn(async () => ({ data: '<svg class="kladivo"></svg>' })) }));
 vi.mock('axios', () => ({ default: { get } }));
 
 const render = (props: Record<string, unknown>) => renderToString(createSSRApp({ render: () => h(CachedIcon, props) }));
@@ -16,7 +16,7 @@ describe('CachedIcon server-side rendering', () => {
   it.each([
     ['a provider icon', 'ion-warning'],
     ['a URL', '/icons/warning.svg'],
-    ['an SVG literal', '<svg id="literal"></svg>'],
+    ['an SVG literal', '<svg class="literal"></svg>'],
     ['a raster image', '/images/photo.png'],
   ])('renders an empty decorative wrapper for %s and neither fetches nor sanitises it', async (_, name) => {
     const span = new DOMParser().parseFromString(await render({ name }), 'text/html').body.firstElementChild!;
@@ -75,7 +75,7 @@ describe('CachedIcon server-side rendering', () => {
   });
 
   it('renders an empty wrapper for a provided icon and hydrates it without a mismatch', async () => {
-    provideIcons({ 'mdi-magnify': '<svg id="provided"></svg>' });
+    provideIcons({ 'mdi-magnify': '<svg class="provided"></svg>' });
     try {
       const props = { name: 'mdi-magnify' };
       const html = await render(props);
@@ -89,7 +89,7 @@ describe('CachedIcon server-side rendering', () => {
         app.mount(container);
         expect([...warn.mock.calls, ...error.mock.calls].flat().join('\n')).not.toMatch(/hydration/i);
         await nextTick();
-        expect(container.querySelector('svg#provided')).not.toBeNull();
+        expect(container.querySelector('svg.provided')).not.toBeNull();
         app.unmount();
       } finally {
         warn.mockRestore();

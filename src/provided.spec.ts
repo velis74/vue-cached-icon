@@ -7,7 +7,7 @@ import CachedIcon from './cached-icon.vue';
 import { clearProvidedIcons, provideIcons } from './provided';
 import { iconProviders, registerIconProvider } from './providers';
 
-const { get } = vi.hoisted(() => ({ get: vi.fn(async () => ({ data: '<svg id="fetched"></svg>' })) }));
+const { get } = vi.hoisted(() => ({ get: vi.fn(async () => ({ data: '<svg class="fetched"></svg>' })) }));
 vi.mock('axios', () => ({ default: { get } }));
 
 const PROVIDED = '<svg viewBox="0 0 24 24"><title>Magnify</title><script>alert(1)</script><path d="M1 1"/></svg>';
@@ -42,12 +42,12 @@ describe('provideIcons', () => {
   });
 
   it('provides any name, also a URL, and fetches the names it does not provide', async () => {
-    provideIcons({ '/icons/logo.svg': '<svg id="logo"></svg>' });
+    provideIcons({ '/icons/logo.svg': '<svg class="logo"></svg>' });
     const logo = mount(CachedIcon, { props: { name: '/icons/logo.svg' } });
     const other = mount(CachedIcon, { props: { name: '/icons/other.svg' } });
     await flushPromises();
-    expect(logo.find('svg#logo').exists()).toBe(true);
-    expect(other.find('svg#fetched').exists()).toBe(true);
+    expect(logo.find('svg.logo').exists()).toBe(true);
+    expect(other.find('svg.fetched').exists()).toBe(true);
     expect(get).toHaveBeenCalledTimes(1);
     expect(get).toHaveBeenCalledWith('/icons/other.svg');
   });
@@ -55,10 +55,10 @@ describe('provideIcons', () => {
   it('uses the provided SVG instead of one fetched earlier for icons shown later', async () => {
     mount(CachedIcon, { props: { name: 'mdi-magnify' } });
     await flushPromises();
-    provideIcons({ 'mdi-magnify': '<svg id="provided"></svg>' });
+    provideIcons({ 'mdi-magnify': '<svg class="provided"></svg>' });
     const icon = mount(CachedIcon, { props: { name: 'mdi-magnify' } });
     await nextTick();
-    expect(icon.find('svg#provided').exists()).toBe(true);
+    expect(icon.find('svg.provided').exists()).toBe(true);
     expect(get).toHaveBeenCalledTimes(1);
   });
 
@@ -66,12 +66,12 @@ describe('provideIcons', () => {
     const mdi = iconProviders.mdi;
     registerIconProvider('mdi', (name) => `/own-icons/${name}.svg`);
     try {
-      provideIcons({ 'mdi-magnify': '<svg id="provided"></svg>' });
+      provideIcons({ 'mdi-magnify': '<svg class="provided"></svg>' });
       const provided = mount(CachedIcon, { props: { name: 'mdi-magnify' } });
       const other = mount(CachedIcon, { props: { name: 'mdi-account' } });
       await flushPromises();
-      expect(provided.find('svg#provided').exists()).toBe(true);
-      expect(other.find('svg#fetched').exists()).toBe(true);
+      expect(provided.find('svg.provided').exists()).toBe(true);
+      expect(other.find('svg.fetched').exists()).toBe(true);
       expect(get).toHaveBeenCalledTimes(1);
       expect(get).toHaveBeenCalledWith('/own-icons/account.svg');
     } finally {
@@ -80,24 +80,24 @@ describe('provideIcons', () => {
   });
 
   it('replaces the SVG of a name provided again', async () => {
-    provideIcons({ 'mdi-magnify': '<svg id="first"></svg>' });
-    provideIcons({ 'mdi-magnify': '<svg id="second"></svg>' });
+    provideIcons({ 'mdi-magnify': '<svg class="first"></svg>' });
+    provideIcons({ 'mdi-magnify': '<svg class="second"></svg>' });
     const icon = mount(CachedIcon, { props: { name: 'mdi-magnify' } });
     await nextTick();
-    expect(icon.find('svg#second').exists()).toBe(true);
+    expect(icon.find('svg.second').exists()).toBe(true);
   });
 
   it('switches to a provided icon when the name changes', async () => {
-    provideIcons({ 'mdi-magnify': '<svg id="magnify"></svg>' });
+    provideIcons({ 'mdi-magnify': '<svg class="magnify"></svg>' });
     const icon = mount(CachedIcon, { props: { name: '/icons/other.svg' } });
     await flushPromises();
     await icon.setProps({ name: 'mdi-magnify' });
     await nextTick();
-    expect(icon.find('svg#magnify').exists()).toBe(true);
+    expect(icon.find('svg.magnify').exists()).toBe(true);
   });
 
   it('rejects a value that is not SVG markup and provides none of the icons', async () => {
-    expect(() => provideIcons({ 'mdi-ok': '<svg id="ok"></svg>', 'mdi-bad': 'not an svg' })).toThrow(TypeError);
+    expect(() => provideIcons({ 'mdi-ok': '<svg class="ok"></svg>', 'mdi-bad': 'not an svg' })).toThrow(TypeError);
     mount(CachedIcon, { props: { name: 'mdi-ok' } });
     await flushPromises();
     expect(get).toHaveBeenCalledTimes(1);
@@ -108,7 +108,7 @@ describe('provideIcons', () => {
     await flushPromises();
     const icon = mount(CachedIcon, { props: { name: '/icons/other.svg' } });
     await nextTick();
-    expect(icon.find('svg#fetched').exists()).toBe(true);
+    expect(icon.find('svg.fetched').exists()).toBe(true);
     expect(get).toHaveBeenCalledTimes(1);
   });
 });
