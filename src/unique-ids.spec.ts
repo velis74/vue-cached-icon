@@ -23,8 +23,8 @@ describe('uniqueIds', () => {
 
     const [g1, s1, t1] = [...first.querySelectorAll('[id]')].map((element) => element.id);
     const [g2] = [...second.querySelectorAll('[id]')].map((element) => element.id);
-    expect(g1).toMatch(/^g-ci\d+$/);
-    expect(g2).toMatch(/^g-ci\d+$/);
+    expect(g1).toMatch(/^g_ci\d+$/);
+    expect(g2).toMatch(/^g_ci\d+$/);
     expect(g1).not.toBe(g2);
 
     const uses = first.querySelectorAll('use');
@@ -36,5 +36,47 @@ describe('uniqueIds', () => {
     expect(rects[1].getAttribute('fill')).toBe('url(#unknown)');
     expect(first.querySelector('style')!.textContent).toBe(`.a { fill: url("#${g1}"); }`);
     expect(first.querySelector('g')!.getAttribute('aria-labelledby')).toBe(`${t1} other`);
+  });
+
+  /** the ids of the elements in `svg` by their original id */
+  const idsOf = (svg: SVGElement) =>
+    Object.fromEntries(
+      [...svg.querySelectorAll('[id]')].map((element) => [element.id.replace(/_ci\d+$/, ''), element.id]),
+    );
+
+  it('rewrites the id selectors in <style> elements and leaves colours, strings and comments', () => {
+    const svg = svgOf(
+      uniqueIds(
+        '<svg><style>#g, rect#aabbcc > #a\\.b:hover, :is(#a\\2e b) { fill: #aabbcc; stroke: #g }' +
+          '@media screen { #g { fill: #abc } } [title="#g"] { } /* #g { */ .x { color: #aabbcc } #gg, #g-x { }' +
+          '#g{}</style><g id="g"></g><g id="aabbcc"></g><g id="a.b"></g><g id="g-x2"></g></svg>',
+      ),
+    );
+    const ids = idsOf(svg);
+    const suffix = ids.g.slice(1);
+    expect(svg.querySelector('style')!.textContent).toBe(
+      `#g${suffix}, rect#aabbcc${suffix} > #a\\.b${suffix}:hover, :is(#a\\2e b${suffix}) ` +
+        '{ fill: #aabbcc; stroke: #g }' +
+        `@media screen { #g${suffix} { fill: #abc } } [title="#g"] { } /* #g { */ .x { color: #aabbcc } #gg, #g-x { }` +
+        `#g${suffix}{}`,
+    );
+  });
+
+  it('rewrites the ids of SMIL begin and end values', () => {
+    const svg = svgOf(
+      uniqueIds(
+        '<svg><g id="a"></g><g id="a.b"></g><g id="a-b"></g>' +
+          '<animateTransform begin="a.end; a.begin+1s ;a.click;1.5s; c.end; a\\.b.repeat(2); a-b.end; indefinite" ' +
+          'end="a.end-0.5s"></animateTransform></svg>',
+      ),
+    );
+    const ids = idsOf(svg);
+    const suffix = ids.a.slice(1);
+    const animation = svg.querySelector('animateTransform')!;
+    expect(animation.getAttribute('begin')).toBe(
+      `a${suffix}.end; a${suffix}.begin+1s ;a${suffix}.click;1.5s; c.end; a\\.b${suffix}.repeat(2); ` +
+        `a-b${suffix}.end; indefinite`,
+    );
+    expect(animation.getAttribute('end')).toBe(`a${suffix}.end-0.5s`);
   });
 });

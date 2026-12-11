@@ -151,7 +151,7 @@ describe('CachedIcon', () => {
     expect(icon1.html()).not.toContain('evil'); // external references are stripped, internal ones stay
     // the internal reference stays, renamed with the symbol it points to
     const symbolId = icon1.find('symbol').attributes('id');
-    expect(symbolId).toMatch(/^peco-ci\d+$/);
+    expect(symbolId).toMatch(/^peco_ci\d+$/);
     expect(icon1.html()).toContain(`href="#${symbolId}"`);
   });
   it('strips the title and paints an icon without its own colours in currentColor', async () => {
@@ -173,7 +173,7 @@ describe('CachedIcon', () => {
     await flushPromises();
     const svg = icon1.find('svg');
     expect(svg.exists()).toBe(true);
-    expect(['p1', 'c1', 'r1'].map((id) => svg.find(`[id^="${id}-ci"]`).exists())).toStrictEqual([true, true, true]);
+    expect(['p1', 'c1', 'r1'].map((id) => svg.find(`[id^="${id}_ci"]`).exists())).toStrictEqual([true, true, true]);
     expect(svg.find('title').exists()).toBe(false);
     expect(icon1.html()).not.toContain('First');
     expect(icon1.html()).not.toContain('Second');
@@ -190,8 +190,8 @@ describe('CachedIcon', () => {
     await flushPromises();
     const svg = icon1.find('svg');
     expect(svg.exists()).toBe(true);
-    expect(svg.find('[id^="p1-ci"]').exists()).toBe(true);
-    expect(svg.find('[id^="p2-ci"]').exists()).toBe(true);
+    expect(svg.find('[id^="p1_ci"]').exists()).toBe(true);
+    expect(svg.find('[id^="p2_ci"]').exists()).toBe(true);
     expect(svg.find('title').exists()).toBe(false);
     expect(icon1.html()).not.toMatch(/Labelled|Spanning|lines/);
   });
@@ -214,7 +214,7 @@ describe('CachedIcon', () => {
     await flushPromises();
     const svg = icon1.find('svg');
     expect(svg.attributes('fill')).toBe(rootFill);
-    expect(svg.find('[id^="p1-ci"]').attributes('fill')).toBe(fill);
+    expect(svg.find('[id^="p1_ci"]').attributes('fill')).toBe(fill);
   });
   it('gives a size to icons that only declare a viewBox, and ships default styling', async () => {
     globalCache.clear();
