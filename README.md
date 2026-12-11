@@ -20,7 +20,9 @@ source.
   `aria-activedescendant`, `aria-controls`, `aria-describedby`, `aria-details`, `aria-errormessage`, `aria-flowto`,
   `aria-labelledby`, `aria-owns`. An icon shown several times does not repeat ids in the document, and each copy uses
   its own gradients, clip paths and symbols. An id in a CSS string (`[href="#a"]`) is not rewritten. A root id the SVG
-  refers to through one of these references is kept and renamed like the others.
+  refers to through one of these references is kept and renamed like the others. A reference from outside the icon to an
+  id inside it does not resolve: a `<symbol>` in an icon cannot be used by another icon or by the page through `<use>`,
+  and the page cannot refer to the icon's gradients or clip paths.
 * Also renders raster images (png, jpg, jpeg, gif, webp, bmp, ico, avif), recognised by their URL's extension and
   handed straight to the browser, unsanitised, since there's no markup for DOMPurify to sanitise
 * Rejects a URL that resolves to neither a raster image nor a valid SVG

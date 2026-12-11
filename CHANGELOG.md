@@ -10,7 +10,9 @@
   selectors in `<style>`, the ids of SMIL `begin` / `end` values, the ids in the ARIA attributes `aria-actions`,
   `aria-activedescendant`, `aria-controls`, `aria-describedby`, `aria-details`, `aria-errormessage`, `aria-flowto`,
   `aria-labelledby` and `aria-owns`). Copies of an icon with gradients, clip paths or symbols no longer duplicate their
-  ids, and each copy uses its own definitions. Applies to fetched, cached, provided and literal SVGs alike.
+  ids, and each copy uses its own definitions. Applies to fetched, cached, provided and literal SVGs alike. A reference
+  from outside an icon to an id inside it (a sprite's `<symbol id>` used by another icon or by the page) no longer
+  resolves.
 
 ## 3.4.0 (2026-12-10)
 
