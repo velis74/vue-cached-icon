@@ -98,3 +98,40 @@ describe('ids of rendered icons', () => {
     }
   });
 });
+
+describe('references inside a rendered icon', () => {
+  const mounted: VueWrapper[] = [];
+  /** renders the SVG literal `name` and returns its svg element */
+  const show = async (name: string) => {
+    const icon = mount(CachedIcon, { props: { name }, attachTo: document.body });
+    mounted.push(icon);
+    await flushPromises();
+    return icon.element.querySelector('svg')!;
+  };
+  afterEach(() => mounted.splice(0).forEach((icon) => icon.unmount()));
+
+  const GRAD = '<defs><linearGradient id="g"><stop offset="0" stop-color="#f00"/></linearGradient></defs>';
+  /** whether the paint of `element` resolves to an element inside `svg` */
+  const paintedFromInside = (svg: SVGElement, element: Element, property: 'fill' | 'stroke') => {
+    const id = /#([^'")\s]+)/.exec(window.getComputedStyle(element)[property])?.[1];
+    return id !== undefined && svg.querySelector(`[id="${CSS.escape(id)}"]`) !== null;
+  };
+
+  it('resolves URL(#id) written in capitals to the gradient inside the icon', async () => {
+    const svg = await show(`<svg viewBox="0 0 10 10">${GRAD}<rect fill="URL(#g)" width="10" height="10"/></svg>`);
+    expect(paintedFromInside(svg, svg.querySelector('rect')!, 'fill')).toBe(true);
+  });
+
+  it('resolves url() references with spaces and quotes in attributes and style attributes', async () => {
+    const svg = await show(
+      `<svg viewBox="0 0 10 10">${GRAD}<rect fill="url( '#g' )" width="1" height="1"/>` +
+        `<rect style="fill: url(  #g  )" width="1" height="1"/><rect stroke='url("#g")' width="1" height="1"/></svg>`,
+    );
+    const rects = svg.querySelectorAll('rect');
+    expect([
+      paintedFromInside(svg, rects[0], 'fill'),
+      paintedFromInside(svg, rects[1], 'fill'),
+      paintedFromInside(svg, rects[2], 'stroke'),
+    ]).toStrictEqual([true, true, true]);
+  });
+});

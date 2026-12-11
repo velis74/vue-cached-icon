@@ -1,14 +1,14 @@
 let instances = 0;
 
-const URL_REFERENCE = /url\(\s*(['"]?)#([^'")\s]+)\1\s*\)/g;
+const URL_REFERENCE = /(url)\(\s*(['"]?)#([^'")\s]+)\2\s*\)/gi;
 const ID_LIST_ATTRIBUTES = new Set(['aria-labelledby', 'aria-describedby', 'aria-controls', 'aria-owns']);
 
 /**
  * Gives every id in SVG markup a suffix unique to this call (`grad` → `grad-ci3`) and rewrites the references to them
- * within the markup: `href` / `xlink:href="#id"`, `url(#id)` in attributes and `<style>` elements, and the id lists of
- * `aria-labelledby`, `aria-describedby`, `aria-controls` and `aria-owns`. Each rendered copy of an icon gets its own
- * ids, so the copies do not duplicate ids in the document and each references its own gradients, clip paths and
- * symbols. Markup without an `id` is returned as it is.
+ * within the markup: `href` / `xlink:href="#id"`, `url(#id)` (any letter case) in attributes and `<style>` elements,
+ * and the id lists of `aria-labelledby`, `aria-describedby`, `aria-controls` and `aria-owns`. Each rendered copy of an
+ * icon gets its own ids, so the copies do not duplicate ids in the document and each references its own gradients,
+ * clip paths and symbols. Markup without an `id` is returned as it is.
  * @param markup sanitised SVG markup
  * @returns the markup with unique ids
  */
@@ -27,8 +27,8 @@ export function uniqueIds(markup: string): string {
     element.id = `${id}${suffix}`;
   }
   const rewriteUrls = (value: string) =>
-    value.replace(URL_REFERENCE, (match, quote: string, id: string) =>
-      renamed.has(id) ? `url(${quote}#${renamed.get(id)}${quote})` : match,
+    value.replace(URL_REFERENCE, (match, name: string, quote: string, id: string) =>
+      renamed.has(id) ? `${name}(${quote}#${renamed.get(id)}${quote})` : match,
     );
 
   for (const element of elements) {
@@ -43,13 +43,12 @@ export function uniqueIds(markup: string): string {
           .split(/\s+/)
           .map((id) => renamed.get(id) ?? id)
           .join(' ');
-      } else if (value.includes('url(')) {
+      } else if (/url\(/i.test(value)) {
         attribute.value = rewriteUrls(value);
       }
     }
-    if (element.localName === 'style' && element.textContent?.includes('url(')) {
-      element.textContent = rewriteUrls(element.textContent);
-    }
+    const text = element.localName === 'style' ? (element.textContent ?? '') : '';
+    if (/url\(/i.test(text)) element.textContent = rewriteUrls(text);
   }
   return template.innerHTML;
 }
