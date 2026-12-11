@@ -134,4 +134,24 @@ describe('references inside a rendered icon', () => {
       paintedFromInside(svg, rects[2], 'stroke'),
     ]).toStrictEqual([true, true, true]);
   });
+
+  it('keeps the ARIA id attributes pointing at the element inside the icon', async () => {
+    const attributes = [
+      'aria-actions',
+      'aria-activedescendant',
+      'aria-controls',
+      'aria-describedby',
+      'aria-details',
+      'aria-errormessage',
+      'aria-flowto',
+      'aria-labelledby',
+      'aria-owns',
+    ];
+    const svg = await show(
+      `<svg viewBox="0 0 1 1"><g id="d"></g><g ${attributes.map((name) => `${name}="d"`).join(' ')}></g></svg>`,
+    );
+    const [target, referring] = svg.querySelectorAll('g');
+    expect(target.id).toMatch(/^d.ci\d+$/);
+    expect(attributes.map((name) => referring.getAttribute(name))).toStrictEqual(attributes.map(() => target.id));
+  });
 });

@@ -1,12 +1,23 @@
 let instances = 0;
 
 const URL_REFERENCE = /(url)\(\s*(['"]?)#([^'")\s]+)\2\s*\)/gi;
-const ID_LIST_ATTRIBUTES = new Set(['aria-labelledby', 'aria-describedby', 'aria-controls', 'aria-owns']);
+// the ARIA attributes whose value is an id or a list of ids
+const ID_LIST_ATTRIBUTES = new Set([
+  'aria-actions',
+  'aria-activedescendant',
+  'aria-controls',
+  'aria-describedby',
+  'aria-details',
+  'aria-errormessage',
+  'aria-flowto',
+  'aria-labelledby',
+  'aria-owns',
+]);
 
 /**
  * Gives every id in SVG markup a suffix unique to this call (`grad` → `grad-ci3`) and rewrites the references to them
  * within the markup: `href` / `xlink:href="#id"`, `url(#id)` (any letter case) in attributes and `<style>` elements,
- * and the id lists of `aria-labelledby`, `aria-describedby`, `aria-controls` and `aria-owns`. Each rendered copy of an
+ * and the ids in ARIA attributes (`aria-labelledby`, `aria-describedby`, `aria-details`, …). Each rendered copy of an
  * icon gets its own ids, so the copies do not duplicate ids in the document and each references its own gradients,
  * clip paths and symbols. Markup without an `id` is returned as it is.
  * @param markup sanitised SVG markup
