@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.4.1 (2026-12-11)
+
+- The `id` of an SVG's root element (`id="mdi-account"` in MDI icons) is removed when the icon is sanitised, unless the
+  SVG refers to it through one of the references listed below (an `#id` elsewhere, such as the colour `#aabbcc`, does
+  not keep it). An icon shown several times no longer repeats that id in the document.
+- Every rendered icon gives the ids inside its SVG a suffix of its own (`grad` → `grad_ci3`) and rewrites the references
+  to them within the SVG (`href` / `xlink:href="#id"`, `url(#id)` in any letter case in attributes and `<style>`, `#id`
+  selectors in `<style>`, the ids of SMIL `begin` / `end` values, the ids in the ARIA attributes `aria-actions`,
+  `aria-activedescendant`, `aria-controls`, `aria-describedby`, `aria-details`, `aria-errormessage`, `aria-flowto`,
+  `aria-labelledby` and `aria-owns`). Copies of an icon with gradients, clip paths or symbols no longer duplicate their
+  ids, and each copy uses its own definitions. Applies to fetched, cached, provided and literal SVGs alike. A reference
+  from outside an icon to an id inside it (a sprite's `<symbol id>` used by another icon or by the page) no longer
+  resolves.
+
 ## 3.4.0 (2026-12-10)
 
 - `provideIcons({ [name]: svg })` supplies the SVG of icons by name: a provided name is never fetched, so the icon

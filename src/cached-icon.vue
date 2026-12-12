@@ -12,6 +12,7 @@ import { IconLoadError, registerFailedIcon, toIconLoadError } from './failures';
 import { providedIcon } from './provided';
 import { resolveProviderUrl } from './providers';
 import { augment } from './svg-augment';
+import { uniqueIds } from './unique-ids';
 
 // Raster images are handed to the browser as-is: it decodes and caches them natively, and there is nothing in a
 // pixel buffer for DOMPurify to sanitise, so the SVG fetch-and-sanitise path is skipped entirely for these.
@@ -40,9 +41,9 @@ const setCache = (name: string, value: IconDefOrPromise) => {
   globalCache.set(name, value);
   return value;
 };
-/** @param svg augmented markup */
+/** @param svg augmented markup, shared by every icon that shows it; each icon renders it with its own ids */
 const setLoadedSVG = (name: string, svg: string) => {
-  loadedSvg.value = svg;
+  loadedSvg.value = uniqueIds(svg);
   emit('icon-loaded', name);
 };
 const setLoadedImg = (name: string, url: string) => {

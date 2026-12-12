@@ -1,12 +1,15 @@
 import DOMPurify from 'isomorphic-dompurify';
 
+import { referencesId } from './unique-ids';
+
 let hookRegistered = false;
 
 /**
  * Prepares an SVG string for inline rendering: removes its <title>, paints it in currentColor unless it mentions
  * currentColor already, gives it a viewBox from its width / height where it declares none, sizes it to 1em where it
  * declares no width / height, and sanitises it with DOMPurify, which
- * also removes elements referencing anything other than a fragment within the SVG (`href="#id"`).
+ * also removes elements referencing anything other than a fragment within the SVG (`href="#id"`). Removes the `id` of
+ * the root `<svg>` element unless the SVG references it (the references `uniqueIds` rewrites).
  * @param svg SVG markup
  * @returns sanitised SVG markup
  */
@@ -53,6 +56,15 @@ export function augment(svg: string): string {
     .map(([name, value]) => ` ${name}="${value}"`)
     .join('');
   if (inserted) result = result.replace(/<svg\b/i, `<svg${inserted}`);
-  result = DOMPurify.sanitize(result, { USE_PROFILES: { svg: true }, ADD_TAGS: ['use'] });
-  return result;
+  const sanitised = DOMPurify.sanitize(result, {
+    USE_PROFILES: { svg: true },
+    ADD_TAGS: ['use'],
+    RETURN_DOM_FRAGMENT: true,
+  });
+  // the root id (`id="mdi-account"`) would repeat in the document with every copy of the icon
+  const root = sanitised.firstElementChild;
+  if (root?.id && !referencesId([...sanitised.querySelectorAll('*')], root.id)) root.removeAttribute('id');
+  const container = sanitised.ownerDocument.createElement('div');
+  container.append(sanitised);
+  return container.innerHTML;
 }

@@ -31,7 +31,7 @@ describe('provided icons without network', () => {
       await vi.waitFor(async () => expect(await commands.blockedRequests()).toHaveLength(1));
       await flushPromises();
 
-      const path = provided.element.querySelector('svg path#magnify');
+      const path = provided.element.querySelector('svg path[id^="magnify_ci"]');
       expect(path).not.toBeNull();
       const { width, height } = provided.element.querySelector('svg')!.getBoundingClientRect();
       expect(width).toBeGreaterThan(0);

@@ -8,7 +8,7 @@ import { retryFailedIcons } from './failures';
 const { get } = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('axios', () => ({ default: { get } }));
 
-const SVG = { data: '<svg id="kladivo"></svg>' };
+const SVG = { data: '<svg class="kladivo"></svg>' };
 const httpError = (status: number, headers: Record<string, string> = {}) =>
   Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, headers } });
 
