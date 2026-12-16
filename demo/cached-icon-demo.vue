@@ -39,7 +39,7 @@
       <cached-icon class="bigger" name="mdi-magnify" />
       <cached-icon class="bigger" name="ion-cloud-offline-outline" />
       <cached-icon class="bigger" name="fa-star" />
-      <cached-icon class="bigger" name="demo-check-badge" />
+      <cached-icon class="bigger" name="myicons-check-badge" />
     </p>
     <p>
       Icon, loaded from a custom url.<br />

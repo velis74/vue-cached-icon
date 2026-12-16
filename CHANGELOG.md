@@ -3,7 +3,7 @@
 ## 3.5.0 (2026-12-16)
 
 - The Vite plugin `cachedIcons` takes the option `local`, directories of the app's own SVGs by name prefix:
-  `local: { app: 'src/icons' }` serves every `src/icons/<name>.svg` as the icon `app-<name>` in
+  `local: { myicons: 'src/icons' }` serves every `src/icons/<name>.svg` as the icon `myicons-<name>` in
   `virtual:cached-icons`; the extension `.svg` is matched in any case and a symbolic link is followed. The scan of
   `sources` and `packages` also finds names with a local prefix, and `icons` may list them; such a name whose file is
   not in the directory fails the build. An empty prefix or one of a built-in provider, a missing directory, a file name

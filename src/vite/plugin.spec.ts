@@ -244,7 +244,7 @@ describe('cachedIcons Vite plugin', () => {
 
     it.each([
       ['that is not SVG markup', 'broken.svg', 'not svg', 'File is not SVG markup'],
-      ['that name is not an icon name', 'Big Logo.svg', logo, 'File name is not an icon name'],
+      ['whose name is not an icon name', 'Big Logo.svg', logo, 'File name is not an icon name'],
       ['that links to no file', 'gone.svg', null, 'Symbolic link points to no file'],
     ])('fails the build for a local file %s', async (_, file, content, message) => {
       if (content === null) symlinkSync(join(root, 'nowhere.svg'), join(root, `src/icons/${file}`));
