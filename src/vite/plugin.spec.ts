@@ -7,6 +7,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -251,7 +252,7 @@ describe('cachedIcons Vite plugin', () => {
       await expect(buildApp({ local: { app: 'src/icons' }, sources: [] })).rejects.toThrow(message);
     });
 
-    it('reloads the module on the dev server when an SVG of a local directory changes or is added', async () => {
+    it('reloads the module on the dev server when a local SVG changes, is added or removed', async () => {
       const server = await createServer({
         root,
         logLevel: 'silent',
@@ -276,6 +277,10 @@ describe('cachedIcons Vite plugin', () => {
         write('src/icons/added.svg', '<svg><title>added</title></svg>');
         await vi.waitFor(() => expect(reloads()).toHaveLength(2), { timeout: 5000 });
         expect(await served()).toContain('app-added');
+
+        unlinkSync(join(root, 'src/icons/added.svg'));
+        await vi.waitFor(() => expect(reloads()).toHaveLength(3), { timeout: 5000 });
+        expect(await served()).not.toContain('app-added');
       } finally {
         await server.close();
       }

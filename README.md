@@ -303,6 +303,11 @@ symbolic link is followed.
   also use (a CSS class `'app-header'`, a storage key) is replaced by one that only icon names use.
 * On the dev server, a changed, added or removed SVG of a local directory reloads `virtual:cached-icons` and the page.
   A name added to the sources is checked when the dev server starts again.
+* On the dev server, while a local directory holds a file that fails the build (a file name that is not an icon
+  name, a file that is not SVG markup), the error is logged and the local icons are not reloaded until the file is
+  fixed or removed.
+* A local directory under `node_modules` is not watched by the dev server (Vite ignores `node_modules`): its changes
+  are served after the dev server starts again.
 
 Limits:
 
