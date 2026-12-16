@@ -286,13 +286,17 @@ no partial file. A `cacheDir` in the repository makes builds from a fresh checko
 
 `local: { app: 'src/icons' }` serves every `.svg` file directly in `src/icons` as the icon `app-<file name without
 .svg>`: `src/icons/club-badge.svg` is `app-club-badge`. Every SVG of the directory is served, whether a scan finds
-its name or not, so names built at run time need no listing. Subdirectories and files of other types are ignored.
+its name or not, so names built at run time need no listing. Subdirectories and files of other types are ignored; a
+symbolic link is followed.
 
-* A prefix is lowercase letters and digits, other than the built-in `ion`, `mdi` and `fa`; another prefix, or a
-  directory that does not exist, fails the build.
+* A prefix is lowercase letters and digits, other than the built-in `ion`, `mdi` and `fa`; another prefix, an empty
+  prefix, or a directory that does not exist, fails the build.
+* The extension `.svg` is matched in any case and is not part of the name: `star.SVG` is `app-star`.
 * A file name is lowercase letters, digits and dashes; another `.svg` file name (`Logo.svg`, `big_logo.svg`) fails
   the build.
-* A file that is not SVG markup (no `<svg` element, as `provideIcons` checks) fails the build.
+* A file that is not SVG markup (no `<svg` element, as `provideIcons` checks), and a symbolic link to a file that does
+  not exist, fail the build.
+* A listed name with a local prefix that is not an icon name (`app-Logo`) fails the build.
 * A scanned or listed name with a local prefix whose file is not in the directory fails the build, so a misspelt
   name stops the build instead of rendering an empty icon. A string with the local prefix is therefore always an icon
   name: unlike a built-in prefix, the app chooses the prefix, and a prefix that other strings of the scanned files

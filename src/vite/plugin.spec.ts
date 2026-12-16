@@ -1,5 +1,14 @@
 // @vitest-environment node
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -191,10 +200,15 @@ describe('cachedIcons Vite plugin', () => {
     });
 
     it('serves every SVG of a local directory under its prefix, next to the built-in icons', async () => {
+      write('shared/star.svg', '<svg><title>star</title></svg>');
+      symlinkSync(join(root, 'shared/star.svg'), join(root, 'src/icons/star.svg'));
+      write('src/icons/upper.SVG', '<svg><title>upper</title></svg>');
       const { icons } = await buildApp({ local: { app: 'src/icons' }, icons: ['app-club-badge'] });
       expect(Object.keys(icons)).toStrictEqual([
         'app-club-badge',
         'app-logo',
+        'app-star',
+        'app-upper',
         'fa-house',
         'ion-warning',
         'mdi-magnify',
@@ -214,18 +228,26 @@ describe('cachedIcons Vite plugin', () => {
     });
 
     it.each([
-      ['a prefix of a built-in provider', { mdi: 'src/icons' }, 'not ion, mdi, fa: mdi'],
-      ['a prefix with a dash', { 'my-app': 'src/icons' }, 'not ion, mdi, fa: my-app'],
-      ['a directory that does not exist', { app: 'src/missing' }, 'local icons "app" does not exist'],
-    ])('fails the build for %s', async (_, local, message) => {
-      await expect(buildApp({ local, sources: [] })).rejects.toThrow(message);
+      ['a prefix of a built-in provider', { local: { mdi: 'src/icons' } }, 'not ion, mdi, fa: mdi'],
+      ['a prefix with a dash', { local: { 'my-app': 'src/icons' } }, 'not ion, mdi, fa: my-app'],
+      ['an empty prefix', { local: { '': 'src/icons' } }, 'Prefix of the local icons in "src/icons" is empty'],
+      ['a directory that does not exist', { local: { app: 'src/missing' } }, 'local icons "app" does not exist'],
+      [
+        'a listed name with a local prefix that is not an icon name',
+        { local: { app: 'src/icons' }, icons: ['app-Logo', 'app-'] },
+        'Not an icon name of a built-in provider (ion, mdi, fa) or of a local prefix: app-Logo, app-',
+      ],
+    ])('fails the build for %s', async (_, options, message) => {
+      await expect(buildApp({ sources: [], ...options })).rejects.toThrow(message);
     });
 
     it.each([
-      ['is not SVG markup', 'broken.svg', 'not svg', 'File is not SVG markup'],
-      ['name is not an icon name', 'Big Logo.svg', logo, 'File name is not an icon name'],
-    ])('fails the build for a local file that %s', async (_, file, content, message) => {
-      write(`src/icons/${file}`, content);
+      ['that is not SVG markup', 'broken.svg', 'not svg', 'File is not SVG markup'],
+      ['that name is not an icon name', 'Big Logo.svg', logo, 'File name is not an icon name'],
+      ['that links to no file', 'gone.svg', null, 'Symbolic link points to no file'],
+    ])('fails the build for a local file %s', async (_, file, content, message) => {
+      if (content === null) symlinkSync(join(root, 'nowhere.svg'), join(root, `src/icons/${file}`));
+      else write(`src/icons/${file}`, content);
       await expect(buildApp({ local: { app: 'src/icons' }, sources: [] })).rejects.toThrow(message);
     });
 

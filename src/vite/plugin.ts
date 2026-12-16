@@ -39,7 +39,9 @@ export type CachedIconsOptions = {
 
 const ICON_NAME = '[a-z0-9]+(?:-[a-z0-9]+)*';
 const NAME_RE = new RegExp(`^(${BUILT_IN_PREFIXES.join('|')})-(${ICON_NAME})$`);
-const LOCAL_FILE_RE = new RegExp(`^(${ICON_NAME})\\.svg$`);
+const ICON_NAME_RE = new RegExp(`^${ICON_NAME}$`);
+// the extension in any case: `Star.SVG` is an SVG file, and its name is checked like any other
+const isSvgFile = (file: string) => /\.svg$/i.test(file);
 const PREFIX_RE = /^[a-z0-9]+$/;
 const isSvg = (text: string) => /<svg[\s>]/i.test(text);
 const MISSING = '';
@@ -66,14 +68,19 @@ export function cachedIcons(options: CachedIconsOptions = {}): Plugin {
       if (!existsSync(dir) || !statSync(dir).isDirectory()) {
         throw new Error(`Directory of the local icons "${prefix}" does not exist: ${dir}`);
       }
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (!entry.isFile() || !entry.name.endsWith('.svg')) continue;
-        const file = join(dir, entry.name);
-        const match = LOCAL_FILE_RE.exec(entry.name);
-        if (!match) throw new Error(`File name is not an icon name (lowercase letters, digits, dashes): ${file}`);
+      for (const entry of readdirSync(dir)) {
+        if (!isSvgFile(entry)) continue;
+        const file = join(dir, entry);
+        // a symbolic link is followed
+        if (!existsSync(file)) throw new Error(`Symbolic link points to no file: ${file}`);
+        if (!statSync(file).isFile()) continue;
+        const name = entry.slice(0, -'.svg'.length);
+        if (!ICON_NAME_RE.test(name)) {
+          throw new Error(`File name is not an icon name (lowercase letters, digits, dashes): ${file}`);
+        }
         const svg = readFileSync(file, 'utf-8');
         if (!isSvg(svg)) throw new Error(`File is not SVG markup: ${file}`);
-        svgs[`${prefix}-${match[1]}`] = svg;
+        svgs[`${prefix}-${name}`] = svg;
       }
     }
     return svgs;
@@ -114,6 +121,7 @@ export function cachedIcons(options: CachedIconsOptions = {}): Plugin {
       root = config.root;
     },
     async buildStart() {
+      if (prefixes.includes('')) this.error(`Prefix of the local icons in "${options.local!['']}" is empty`);
       const badPrefixes = prefixes.filter((prefix) => !PREFIX_RE.test(prefix) || BUILT_IN_PREFIXES.includes(prefix));
       if (badPrefixes.length) {
         this.error(
@@ -127,7 +135,8 @@ export function cachedIcons(options: CachedIconsOptions = {}): Plugin {
         this.error((error as Error).message);
       }
       const explicit = new Set(options.icons ?? []);
-      const invalid = [...explicit].filter((name) => !NAME_RE.test(name) && !isLocal(name));
+      const localName = new RegExp(`^(${prefixes.join('|')})-${ICON_NAME}$`);
+      const invalid = [...explicit].filter((name) => !NAME_RE.test(name) && !(prefixes.length && localName.test(name)));
       if (invalid.length) {
         this.error(
           `Not an icon name of a built-in provider (${BUILT_IN_PREFIXES.join(', ')}) or of a local prefix: ` +
@@ -170,7 +179,7 @@ export function cachedIcons(options: CachedIconsOptions = {}): Plugin {
       server.watcher.add(dirs);
       // a changed, added or removed SVG of a local directory reloads the module, and with it the page
       const reload = (file: string) => {
-        if (!file.endsWith('.svg') || !dirs.includes(dirname(file))) return;
+        if (!isSvgFile(file) || !dirs.includes(dirname(file))) return;
         try {
           local = readLocal();
         } catch (error) {
