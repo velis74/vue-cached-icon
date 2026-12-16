@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.5.0 (2026-12-16)
+
+- The Vite plugin `cachedIcons` takes the option `local`, directories of the app's own SVGs by name prefix:
+  `local: { app: 'src/icons' }` serves every `src/icons/<name>.svg` as the icon `app-<name>` in
+  `virtual:cached-icons`. The scan of `sources` and `packages` also finds names with a local prefix, and `icons` may
+  list them; such a name whose file is not in the directory fails the build. A prefix of a built-in provider, a missing
+  directory, a file name that is not an icon name and a file that is not SVG markup fail the build. On the dev server
+  a changed, added or removed SVG of a local directory reloads the module and the page.
+
 ## 3.4.1 (2026-12-11)
 
 - The `id` of an SVG's root element (`id="mdi-account"` in MDI icons) is removed when the icon is sanitised, unless the
