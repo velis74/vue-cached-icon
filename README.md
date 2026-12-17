@@ -217,7 +217,8 @@ app.mount('#app');
 ### Vite plugin
 
 The plugin `cachedIcons` (`vue-cached-icon/vite`, Vite 5 or later) collects the names of the built-in providers'
-icons that an app uses, downloads their SVGs at build time and serves them as the module `virtual:cached-icons`:
+icons that an app uses, downloads their SVGs at build time and serves them as the module `virtual:cached-icons`,
+together with the SVGs in the app's own icon directories:
 
 ```javascript
 // vite.config.js
@@ -232,6 +233,7 @@ export default defineConfig({
       icons: ['mdi-magnify'], // names the scan does not find
       packages: ['@dynamicforms/*'], // libraries that use icon names
       versions: { mdi: '7.4.47' },
+      local: { myicons: 'src/icons' }, // src/icons/logo.svg is the icon myicons-logo
     }),
   ],
 });
@@ -250,7 +252,7 @@ In TypeScript, the module's type comes from `/// <reference types="vue-cached-ic
 
 Options:
 
-* `icons`: names to bundle (`mdi-magnify`, `ion-warning`, `fa-house`).
+* `icons`: names to bundle (`mdi-magnify`, `ion-warning`, `fa-house`, or a name with a `local` prefix).
 * `sources`: directories, relative to the Vite root, scanned for names. Default `['src']`; `[]` scans nothing.
 * `packages`: installed packages scanned for names; `'@scope/*'` scans every package of the scope. A package is
   resolved as Node resolves it from the Vite root: from `node_modules` of the root or of a parent directory (e.g.
@@ -260,9 +262,12 @@ Options:
   `fa`: `@fortawesome/fontawesome-free`). Default `latest`.
 * `cacheDir`: directory of the downloaded SVGs, relative to the Vite root. Default
   `node_modules/.cache/vue-cached-icon`.
+* `local`: directories of the app's own SVGs by name prefix, relative to the Vite root (see
+  [Local icons](#local-icons)).
 
-A scan finds every quoted string (`'…'`, `"…"` or `` `…` ``) that is a whole name of a built-in provider: `ion-`,
-`mdi-` or `fa-` followed by lowercase letters, digits and dashes. It reads `.vue`, `.js`, `.mjs`, `.cjs`, `.jsx`,
+A scan finds every quoted string (`'…'`, `"…"` or `` `…` ``) that is a whole name of a built-in provider or of a
+`local` prefix: `ion-`, `mdi-`, `fa-` or the local prefix and a dash, followed by lowercase letters, digits and
+dashes. It reads `.vue`, `.js`, `.mjs`, `.cjs`, `.jsx`,
 `.ts`, `.mts`, `.cts` and `.tsx` files, except `.d.ts`, and skips `node_modules` and directories starting with a
 dot. A package is scanned as installed, i.e. its built files.
 
@@ -276,6 +281,33 @@ no partial file. A `cacheDir` in the repository makes builds from a fresh checko
 * A scanned name whose icon does not exist is left out with a warning: a string such as the CSS class `'mdi-spin'`
   matches the pattern. The 404 is stored like an SVG.
 * Any other HTTP error, a network error and a response that is not SVG fail the build.
+
+#### Local icons
+
+`local: { myicons: 'src/icons' }` serves every `.svg` file directly in `src/icons` as the icon `myicons-<file name
+without .svg>`: `src/icons/club-badge.svg` is `myicons-club-badge`. Every SVG of the directory is served, whether a
+scan finds its name or not, so names built at run time need no listing. Subdirectories and files of other types are
+ignored; a symbolic link is followed.
+
+* A prefix is lowercase letters and digits, other than the built-in `ion`, `mdi` and `fa`; another prefix, an empty
+  prefix, or a directory that does not exist, fails the build.
+* The extension `.svg` is matched in any case and is not part of the name: `star.SVG` is `myicons-star`.
+* A file name is lowercase letters, digits and dashes; another `.svg` file name (`Logo.svg`, `big_logo.svg`) fails
+  the build.
+* A file that is not SVG markup (no `<svg` element, as `provideIcons` checks), and a symbolic link to a file that does
+  not exist, fail the build.
+* A listed name with a local prefix that is not an icon name (`myicons-Logo`) fails the build.
+* A scanned or listed name with a local prefix whose file is not in the directory fails the build, so a misspelt
+  name stops the build instead of rendering an empty icon. A string with the local prefix is therefore always an icon
+  name: unlike a built-in prefix, the app chooses the prefix, and a prefix that other strings of the scanned files
+  also use (a CSS class `'app-header'`, a storage key) is replaced by one that only icon names use.
+* On the dev server, a changed, added or removed SVG of a local directory reloads `virtual:cached-icons` and the page.
+  A name added to the sources is checked when the dev server starts again.
+* On the dev server, while a local directory holds a file that fails the build (a file name that is not an icon
+  name, a file that is not SVG markup), the error is logged and the local icons are not reloaded until the file is
+  fixed or removed.
+* A local directory under `node_modules` is not watched by the dev server (Vite ignores `node_modules`): its changes
+  are served after the dev server starts again.
 
 Limits:
 

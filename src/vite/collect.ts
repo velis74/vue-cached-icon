@@ -2,9 +2,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 
-import { BUILT_IN_PREFIXES } from '../cdn';
-
-const QUOTED_NAME_RE = new RegExp(`(["'\`])((?:${BUILT_IN_PREFIXES.join('|')})-[a-z0-9]+(?:-[a-z0-9]+)*)\\1`, 'g');
 const SCANNED_EXTENSIONS = new Set(['.vue', '.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx']);
 
 function* scannedFiles(dir: string): Generator<string> {
@@ -21,14 +18,16 @@ function* scannedFiles(dir: string): Generator<string> {
 }
 
 /**
- * Returns the quoted icon names of the built-in providers in the files under the directories
+ * Returns the quoted icon names with the prefixes in the files under the directories
  * @param dirs absolute paths of the scanned directories
+ * @param prefixes name prefixes, without the dash
  */
-export function collectIconNames(dirs: string[]): Set<string> {
+export function collectIconNames(dirs: string[], prefixes: string[]): Set<string> {
+  const quotedNameRe = new RegExp(`(["'\`])((?:${prefixes.join('|')})-[a-z0-9]+(?:-[a-z0-9]+)*)\\1`, 'g');
   const names = new Set<string>();
   for (const dir of dirs) {
     for (const file of scannedFiles(dir)) {
-      for (const match of readFileSync(file, 'utf-8').matchAll(QUOTED_NAME_RE)) names.add(match[2]);
+      for (const match of readFileSync(file, 'utf-8').matchAll(quotedNameRe)) names.add(match[2]);
     }
   }
   return names;

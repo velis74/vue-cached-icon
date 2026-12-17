@@ -1,9 +1,19 @@
 // @vitest-environment node
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { build, type Rollup } from 'vite';
+import { build, createServer, type Rollup } from 'vite';
 import { vi } from 'vitest'; // the rest are handled by globals: true
 
 import { cachedIcons, type CachedIconsOptions } from './plugin';
@@ -178,5 +188,102 @@ describe('cachedIcons Vite plugin', () => {
   it('fails the build when a response is not SVG', async () => {
     cdn.mockResolvedValueOnce(new Response('<html></html>', { status: 200 }));
     await expect(buildApp({ icons: ['mdi-account'], sources: [] })).rejects.toThrow('is not SVG');
+  });
+
+  describe('local icons', () => {
+    const logo = '<svg viewBox="0 0 24 24"><title>logo</title></svg>';
+    beforeEach(() => {
+      write('src/icons/logo.svg', logo);
+      write('src/icons/club-badge.svg', '<svg viewBox="0 0 24 24"><title>badge</title></svg>');
+      write('src/icons/notes.txt', 'not an icon');
+      write('src/icons/old/unused.svg', '<svg></svg>');
+      write('src/header.vue', '<template><cached-icon name="app-logo" /></template>\n');
+    });
+
+    it('serves every SVG of a local directory under its prefix, next to the built-in icons', async () => {
+      write('shared/star.svg', '<svg><title>star</title></svg>');
+      symlinkSync(join(root, 'shared/star.svg'), join(root, 'src/icons/star.svg'));
+      write('src/icons/upper.SVG', '<svg><title>upper</title></svg>');
+      const { icons } = await buildApp({ local: { app: 'src/icons' }, icons: ['app-club-badge'] });
+      expect(Object.keys(icons)).toStrictEqual([
+        'app-club-badge',
+        'app-logo',
+        'app-star',
+        'app-upper',
+        'fa-house',
+        'ion-warning',
+        'mdi-magnify',
+      ]);
+      expect(icons['app-logo']).toBe(logo);
+      expect(cdn).toHaveBeenCalledTimes(4); // mdi-nope-not-an-icon included; no request for a local icon
+    });
+
+    it.each([
+      ['scanned', {}],
+      ['listed', { sources: [], icons: ['app-lgo'] }],
+    ])('fails the build for a %s local name whose SVG is not in the directory', async (_, options) => {
+      write('src/typo.ts', "export const icon = 'app-lgo';\n");
+      await expect(buildApp({ ...options, local: { app: 'src/icons' } })).rejects.toThrow(
+        'Icons not in their local directory (a string with a local prefix is an icon name): app-lgo',
+      );
+    });
+
+    it.each([
+      ['a prefix of a built-in provider', { local: { mdi: 'src/icons' } }, 'not ion, mdi, fa: mdi'],
+      ['a prefix with a dash', { local: { 'my-app': 'src/icons' } }, 'not ion, mdi, fa: my-app'],
+      ['an empty prefix', { local: { '': 'src/icons' } }, 'Prefix of the local icons in "src/icons" is empty'],
+      ['a directory that does not exist', { local: { app: 'src/missing' } }, 'local icons "app" does not exist'],
+      [
+        'a listed name with a local prefix that is not an icon name',
+        { local: { app: 'src/icons' }, icons: ['app-Logo', 'app-'] },
+        'Not an icon name of a built-in provider (ion, mdi, fa) or of a local prefix: app-Logo, app-',
+      ],
+    ])('fails the build for %s', async (_, options, message) => {
+      await expect(buildApp({ sources: [], ...options })).rejects.toThrow(message);
+    });
+
+    it.each([
+      ['that is not SVG markup', 'broken.svg', 'not svg', 'File is not SVG markup'],
+      ['whose name is not an icon name', 'Big Logo.svg', logo, 'File name is not an icon name'],
+      ['that links to no file', 'gone.svg', null, 'Symbolic link points to no file'],
+    ])('fails the build for a local file %s', async (_, file, content, message) => {
+      if (content === null) symlinkSync(join(root, 'nowhere.svg'), join(root, `src/icons/${file}`));
+      else write(`src/icons/${file}`, content);
+      await expect(buildApp({ local: { app: 'src/icons' }, sources: [] })).rejects.toThrow(message);
+    });
+
+    it('reloads the module on the dev server when a local SVG changes, is added or removed', async () => {
+      const server = await createServer({
+        root,
+        logLevel: 'silent',
+        configFile: false,
+        plugins: [cachedIcons({ local: { app: 'src/icons' }, sources: [] })],
+        server: { middlewareMode: true },
+      });
+      try {
+        const send = vi.spyOn(server.hot, 'send');
+        const reloads = () =>
+          send.mock.calls.filter(([payload]: unknown[]) => (payload as { type?: string }).type === 'full-reload');
+        const served = async () => (await server.transformRequest('virtual:cached-icons'))!.code;
+        // a change before the watcher has read the directory raises no event
+        const watched = () => server.watcher.getWatched()[join(root, 'src/icons')] ?? [];
+        await vi.waitFor(() => expect(watched()).toContain('logo.svg'));
+        expect(await served()).toContain('<title>logo</title>');
+
+        write('src/icons/logo.svg', '<svg viewBox="0 0 24 24"><title>new logo</title></svg>');
+        await vi.waitFor(() => expect(reloads()).toHaveLength(1), { timeout: 5000 });
+        expect(await served()).toContain('<title>new logo</title>');
+
+        write('src/icons/added.svg', '<svg><title>added</title></svg>');
+        await vi.waitFor(() => expect(reloads()).toHaveLength(2), { timeout: 5000 });
+        expect(await served()).toContain('app-added');
+
+        unlinkSync(join(root, 'src/icons/added.svg'));
+        await vi.waitFor(() => expect(reloads()).toHaveLength(3), { timeout: 5000 });
+        expect(await served()).not.toContain('app-added');
+      } finally {
+        await server.close();
+      }
+    });
   });
 });
