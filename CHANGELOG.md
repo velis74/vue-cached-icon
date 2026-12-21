@@ -9,6 +9,8 @@
 - An SVG that declares a `fill` on its root keeps it: `<svg fill="#000">` is painted in that colour and the shapes of a
   root with `fill="none"` stay unfilled. Before, an SVG that did not use `currentColor` got `fill="currentColor"` in
   addition to its own root `fill`, and the inserted attribute replaced it.
+- The `fill`, `width`, `height` and `viewBox` of the root `<svg>` are read from the parsed SVG. A root that names one of
+  them only in the value of another attribute (`aria-label="x fill=1"`) gets the default `fill`, size or `viewBox`.
 
 ## 3.5.0 (2026-12-16)
 

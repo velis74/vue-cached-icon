@@ -50,6 +50,16 @@ describe('augment', () => {
     expect(result).toMatch(/<svg[^>]*\sstyle="fill: #c00"/);
   });
 
+  it.each([
+    ['fill', '<svg viewBox="0 0 10 10" width="5" height="5" aria-label="x fill=1"></svg>', 'currentColor'],
+    ['width', '<svg viewBox="0 0 10 10" height="5" aria-label="x width=5"></svg>', '1em'],
+    ['height', '<svg viewBox="0 0 10 10" width="5" aria-label="x height=5"></svg>', '1em'],
+    ['viewBox', '<svg width="10" height="20" aria-label="x viewBox=1"></svg>', '0 0 10 20'],
+  ])('adds %s to a root that names it only in the value of another attribute', (name, svg, value) => {
+    const root = new DOMParser().parseFromString(augment(svg), 'text/html').body.firstElementChild!;
+    expect(root.getAttribute(name)).toBe(value);
+  });
+
   it('keeps the colours an SVG declares on its elements', () => {
     const result = augment(
       '<svg viewBox="0 0 10 10"><path fill="#c00" d="M0 0h5v5z"/><path fill="none" d="M5 5h5"/></svg>',
