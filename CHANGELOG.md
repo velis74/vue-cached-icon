@@ -2,11 +2,14 @@
 
 ## 3.5.1 (2026-12-21)
 
-- The root `<svg>` of an icon gets `fill="currentColor"` whenever it declares no `fill` attribute, also when the SVG uses
+- The root `<svg>` of an icon gets `fill="currentColor"` whenever it declares no `fill` value, also when the SVG uses
   `currentColor` elsewhere. Shapes without a fill of their own in icons that stroke in `currentColor`, such as the
   filled parts of Ionicons `*-outline` icons (`ion-wallet-outline`), are painted in the colour of the surrounding text
   instead of black. A `fill` on the root or on a shape, and a fill in a `style`, are kept: `<svg fill="#000">` is
   painted in that colour and the shapes of a root with `fill="none"` stay unfilled.
+- An empty `fill`, `width`, `height` or `viewBox` on the root `<svg>` counts as not declared: `<svg fill="">` is
+  painted in `currentColor` instead of black, an empty `width` / `height` is `1em` and an empty `viewBox` is derived
+  from the `width` and `height` in pixels.
 - An SVG whose root has a `>` in an attribute value (`<svg aria-label="a > b" width="10" height="20" fill="#0a0">`)
   keeps its `fill`, `width` and `height` and gets a `viewBox` from them; it was painted in `currentColor` at 1em without
   a `viewBox`. An SVG with a comment containing `<svg …>` before its root gets its default `fill`, size and `viewBox`. A
