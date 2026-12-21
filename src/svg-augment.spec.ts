@@ -28,4 +28,33 @@ describe('augment', () => {
   ])('keeps the id of the root svg element when the SVG references it through %s', (_, svg) => {
     expect(augment(svg)).toMatch(/<svg[^>]*\sid="root"/);
   });
+
+  const rootFill = (svg: string) => /<svg[^>]*?\sfill="([^"]*)"/.exec(augment(svg))?.[1];
+
+  it('fills the root in currentColor when only strokes use currentColor', () => {
+    const svg =
+      '<svg viewBox="0 0 10 10"><rect width="8" height="6" fill="none" stroke="currentColor"/>' +
+      '<path d="M7 5a1 1 0 1 1 0-2"/></svg>';
+    expect(rootFill(svg)).toBe('currentColor');
+  });
+
+  it.each([
+    ['fill="none"', '<svg viewBox="0 0 10 10" fill="none"><path stroke="currentColor" d="M0 0h5"/></svg>', 'none'],
+    ['its own colour', '<svg viewBox="0 0 10 10" fill="#c00"><path d="M0 0h5v5z"/></svg>', '#c00'],
+  ])('keeps a root fill of %s', (_, svg, fill) => {
+    expect(rootFill(svg)).toBe(fill);
+  });
+
+  it('keeps the fill of a root styled with a fill', () => {
+    const result = augment('<svg viewBox="0 0 10 10" style="fill: #c00"><path d="M0 0h5v5z"/></svg>');
+    expect(result).toMatch(/<svg[^>]*\sstyle="fill: #c00"/);
+  });
+
+  it('keeps the colours an SVG declares on its elements', () => {
+    const result = augment(
+      '<svg viewBox="0 0 10 10"><path fill="#c00" d="M0 0h5v5z"/><path fill="none" d="M5 5h5"/></svg>',
+    );
+    expect(result).toContain('<path fill="#c00"');
+    expect(result).toContain('<path fill="none"');
+  });
 });

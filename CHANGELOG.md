@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.5.1 (2026-12-21)
+
+- The root `<svg>` of an icon gets `fill="currentColor"` whenever it declares no `fill` attribute, also when the SVG uses
+  `currentColor` elsewhere. Shapes without a fill of their own in icons that stroke in `currentColor`, such as the
+  filled parts of Ionicons `*-outline` icons (`ion-wallet-outline`), are painted in the colour of the surrounding text
+  instead of black. A `fill` on the root or on a shape, and a fill in a `style`, are kept.
+
 ## 3.5.0 (2026-12-16)
 
 - The Vite plugin `cachedIcons` takes the option `local`, directories of the app's own SVGs by name prefix:
