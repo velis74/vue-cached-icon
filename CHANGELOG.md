@@ -7,8 +7,11 @@
   filled parts of Ionicons `*-outline` icons (`ion-wallet-outline`), are painted in the colour of the surrounding text
   instead of black. A `fill` on the root or on a shape, and a fill in a `style`, are kept: `<svg fill="#000">` is
   painted in that colour and the shapes of a root with `fill="none"` stay unfilled.
-- The `fill`, `width`, `height` and `viewBox` of the root `<svg>` are read from the parsed SVG. A root that names one of
-  them only in the value of another attribute (`aria-label="x fill=1"`) gets the default `fill`, size or `viewBox`.
+- An SVG whose root has a `>` in an attribute value (`<svg aria-label="a > b" width="10" height="20" fill="#0a0">`)
+  keeps its `fill`, `width` and `height` and gets a `viewBox` from them; it was painted in `currentColor` at 1em without
+  a `viewBox`. An SVG with a comment containing `<svg …>` before its root gets its default `fill`, size and `viewBox`. A
+  root that names `fill`, `width`, `height` or `viewBox` only in the value of another attribute
+  (`aria-label="x fill=1"`) gets the default for it.
 
 ## 3.5.0 (2026-12-16)
 
