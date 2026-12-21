@@ -6,6 +6,9 @@
   `currentColor` elsewhere. Shapes without a fill of their own in icons that stroke in `currentColor`, such as the
   filled parts of Ionicons `*-outline` icons (`ion-wallet-outline`), are painted in the colour of the surrounding text
   instead of black. A `fill` on the root or on a shape, and a fill in a `style`, are kept.
+- An SVG that declares a `fill` on its root keeps it: `<svg fill="#000">` is painted in that colour and the shapes of a
+  root with `fill="none"` stay unfilled. Before, an SVG that did not use `currentColor` got `fill="currentColor"` in
+  addition to its own root `fill`, and the inserted attribute replaced it.
 
 ## 3.5.0 (2026-12-16)
 
