@@ -35,7 +35,9 @@ source.
 * Bundles icons by name for use without the network: `provideIcons` and a Vite plugin that collects the names, see
   [Bundled icons](#bundled-icons)
 * Retries icons that fail to load for a reason that may pass, see [Failed loads](#failed-loads)
-* Applies currentColor to icons: if colour is not otherwise specified, icons have the same colour as the surrounding text
+* Applies currentColor to icons: the root `<svg>` without a `fill` attribute gets `fill="currentColor"`, so every shape
+  without a fill of its own has the colour of the surrounding text; fills declared on the root or on shapes
+  (`fill="none"`, own colours, `style`) stay
 * Sizes icons to the surrounding text by default, see [Sizing and styling](#sizing-and-styling)
 * Hidden from assistive technology unless named with `aria-label`, see [Accessibility](#accessibility)
 * Safe for server-side rendering: icons load in the browser after mount, see [Server-side rendering](#server-side-rendering)

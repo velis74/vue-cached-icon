@@ -206,7 +206,7 @@ describe('CachedIcon', () => {
       'currentColor',
       '<svg viewBox="0 0 10 10"><path id="p1" fill="currentColor" d="M0 0h5v5z"/></svg>',
       'currentColor',
-      undefined,
+      'currentColor',
     ],
   ])('keeps the colours of an SVG painted with %s', async (_, name, fill, rootFill) => {
     globalCache.clear();

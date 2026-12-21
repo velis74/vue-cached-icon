@@ -5,9 +5,9 @@ import { referencesId } from './unique-ids';
 let hookRegistered = false;
 
 /**
- * Prepares an SVG string for inline rendering: removes its <title>, paints it in currentColor unless it mentions
- * currentColor already, gives it a viewBox from its width / height where it declares none, sizes it to 1em where it
- * declares no width / height, and sanitises it with DOMPurify, which
+ * Prepares an SVG string for inline rendering: removes its <title>, gives its root element `fill="currentColor"` where
+ * the root declares no `fill` attribute, gives it a viewBox from its width / height where it declares none, sizes it to
+ * 1em where it declares no width / height, and sanitises it with DOMPurify, which
  * also removes elements referencing anything other than a fragment within the SVG (`href="#id"`). Removes the `id` of
  * the root `<svg>` element unless the SVG references it (the references `uniqueIds` rewrites).
  * @param svg SVG markup
@@ -41,8 +41,8 @@ export function augment(svg: string): string {
   const height = attribute('height');
   const added: Record<string, string> = {};
 
-  // a default fill only: colours the svg defines on its own elements, e.g. fill="black", still take precedence
-  if (!result.includes('currentColor')) added.fill = 'currentColor';
+  // a default fill only: a fill declared on an element (fill="black", fill="none") or in a style still takes precedence
+  if (attribute('fill') === undefined) added.fill = 'currentColor';
   // without a viewBox an svg does not scale: sized by the wrapper, it would show a crop of its drawing
   if (attribute('viewBox') === undefined && pixels(width) && pixels(height)) {
     added.viewBox = `0 0 ${pixels(width)} ${pixels(height)}`;
