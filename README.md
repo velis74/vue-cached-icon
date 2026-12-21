@@ -37,7 +37,8 @@ source.
 * Retries icons that fail to load for a reason that may pass, see [Failed loads](#failed-loads)
 * Applies currentColor to icons: the root `<svg>` without a `fill` attribute gets `fill="currentColor"`, so every shape
   without a fill of its own has the colour of the surrounding text; fills declared on the root or on shapes
-  (`fill="none"`, own colours, `style`) stay
+  (`fill="none"`, own colours, `style`) stay. Shapes inside `<mask>` and `<symbol>` without a fill of their own also
+  get `currentColor`; give the content of a mask its colour explicitly (e.g. `fill="black"`, `fill="white"`)
 * Sizes icons to the surrounding text by default, see [Sizing and styling](#sizing-and-styling)
 * Hidden from assistive technology unless named with `aria-label`, see [Accessibility](#accessibility)
 * Safe for server-side rendering: icons load in the browser after mount, see [Server-side rendering](#server-side-rendering)
