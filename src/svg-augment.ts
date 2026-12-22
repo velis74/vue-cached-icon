@@ -2,7 +2,15 @@ import DOMPurify from 'isomorphic-dompurify';
 
 import { referencesId } from './unique-ids';
 
-let hookRegistered = false;
+// removes the elements that refer to anything other than a fragment within the SVG
+const keepFragmentReferences = (node: Element) => {
+  if (node.hasAttribute('xlink:href') && !node.getAttribute('xlink:href')?.match(/^#/)) {
+    node.remove();
+  }
+  if (node.hasAttribute('href') && !node.getAttribute('href')?.match(/^#/)) {
+    node.remove();
+  }
+};
 
 /**
  * Prepares an SVG string for inline rendering: removes its <title>, gives its root element `fill="currentColor"` where
@@ -14,28 +22,21 @@ let hookRegistered = false;
  * @returns sanitised SVG markup
  */
 export function augment(svg: string): string {
-  if (!hookRegistered) {
-    // registered on first use rather than at import, so that importing this module during server-side rendering
-    // does not touch DOMPurify
-    DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-      if (node.hasAttribute('xlink:href') && !node.getAttribute('xlink:href')?.match(/^#/)) {
-        node.remove();
-      }
-      if (node.hasAttribute('href') && !node.getAttribute('href')?.match(/^#/)) {
-        node.remove();
-      }
-    });
-    hookRegistered = true;
-  }
-
   // <title> elements are part of an element's text in selenium, so they would end up in the text of e.g. a button
   // containing the icon
   const result = svg.replace(/<title\b[^>]*>[\s\S]*?<\/title\s*>/gi, '');
-  const sanitised = DOMPurify.sanitize(result, {
-    USE_PROFILES: { svg: true },
-    ADD_TAGS: ['use'],
-    RETURN_DOM_FRAGMENT: true,
-  });
+  // DOMPurify is shared with the app: the hook applies to this call only, so the app's own sanitising keeps its links
+  DOMPurify.addHook('afterSanitizeAttributes', keepFragmentReferences);
+  let sanitised: DocumentFragment;
+  try {
+    sanitised = DOMPurify.sanitize(result, {
+      USE_PROFILES: { svg: true },
+      ADD_TAGS: ['use'],
+      RETURN_DOM_FRAGMENT: true,
+    });
+  } finally {
+    DOMPurify.removeHook('afterSanitizeAttributes', keepFragmentReferences);
+  }
   const root = sanitised.firstElementChild;
   if (root?.localName === 'svg') {
     const pixels = (name: string) => /^\s*([\d.]+)(?:px)?\s*$/i.exec(root.getAttribute(name) ?? '')?.[1];

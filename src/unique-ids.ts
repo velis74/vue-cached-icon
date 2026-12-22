@@ -1,4 +1,23 @@
+import DOMPurify from 'isomorphic-dompurify';
+
 let instances = 0;
+
+/** A suffix for the ids of one rendered icon, unique to this call (`_ci3`) */
+export function nextIdSuffix(): string {
+  return `_ci${++instances}`;
+}
+
+let serverDocument: Document | undefined;
+
+/**
+ * The document markup is parsed in: the page's, or without one (on the server) a jsdom document of
+ * isomorphic-dompurify, created once, as every jsdom document stays in memory
+ */
+export function markupDocument(): Document {
+  if (typeof document !== 'undefined') return document;
+  serverDocument ??= DOMPurify.sanitize('', { RETURN_DOM_FRAGMENT: true }).ownerDocument;
+  return serverDocument;
+}
 
 /** the new id of an element id, or undefined to leave the references to it as they are */
 type Rename = (id: string) => string | undefined;
@@ -164,23 +183,23 @@ export function referencesId(elements: Element[], id: string): boolean {
 }
 
 /**
- * Gives every id in SVG markup a suffix unique to this call (`grad` → `grad_ci3`) and rewrites the references to them
- * within the markup: `href` / `xlink:href="#id"`, `url(#id)` (any letter case) in attributes and `<style>` elements,
- * `#id` selectors in `<style>` elements, the ids of SMIL `begin` / `end` values (`a.end`, `a.click`) and the ids in
- * ARIA attributes (`aria-labelledby`, `aria-describedby`, `aria-details`, …). Each rendered copy of an icon gets its
- * own ids, so the copies do not duplicate ids in the document and each references its own gradients, clip paths and
- * symbols. Markup without an `id` is returned as it is.
+ * Gives every id in SVG markup a suffix (`grad` → `grad_ci3`) and rewrites the references to them within the markup:
+ * `href` / `xlink:href="#id"`, `url(#id)` (any letter case) in attributes and `<style>` elements, `#id` selectors in
+ * `<style>` elements, the ids of SMIL `begin` / `end` values (`a.end`, `a.click`) and the ids in ARIA attributes
+ * (`aria-labelledby`, `aria-describedby`, `aria-details`, …). Each rendered copy of an icon gets its own ids, so the
+ * copies do not duplicate ids in the document and each references its own gradients, clip paths and symbols. Markup
+ * without an `id` is returned as it is. Runs on the server too.
  * @param markup sanitised SVG markup
+ * @param suffix the suffix of the ids, by default one unique to this call; letters, digits and `_` only, as browsers
+ *   read a `-` in a SMIL `begin` / `end` value as the sign of an offset
  * @returns the markup with unique ids
  */
-export function uniqueIds(markup: string): string {
+export function uniqueIds(markup: string, suffix: string = nextIdSuffix()): string {
   if (!/\sid\s*=/i.test(markup)) return markup;
 
-  const template = document.createElement('template');
+  const template = markupDocument().createElement('template');
   template.innerHTML = markup;
   const elements = [...template.content.querySelectorAll('*')];
-  // `_`, not `-`: browsers read a `-` in a SMIL begin / end value as the sign of an offset
-  const suffix = `_ci${++instances}`;
   const renamed = new Map<string, string>();
   for (const element of elements) {
     const { id } = element;
