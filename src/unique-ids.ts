@@ -7,6 +7,18 @@ export function nextIdSuffix(): string {
   return `_ci${++instances}`;
 }
 
+let serverDocument: Document | undefined;
+
+/**
+ * The document markup is parsed in: the page's, or without one (on the server) a jsdom document of
+ * isomorphic-dompurify, created once, as every jsdom document stays in memory
+ */
+export function markupDocument(): Document {
+  if (typeof document !== 'undefined') return document;
+  serverDocument ??= DOMPurify.sanitize('', { RETURN_DOM_FRAGMENT: true }).ownerDocument;
+  return serverDocument;
+}
+
 /** the new id of an element id, or undefined to leave the references to it as they are */
 type Rename = (id: string) => string | undefined;
 
@@ -185,10 +197,7 @@ export function referencesId(elements: Element[], id: string): boolean {
 export function uniqueIds(markup: string, suffix: string = nextIdSuffix()): string {
   if (!/\sid\s*=/i.test(markup)) return markup;
 
-  // on the server, the jsdom document of isomorphic-dompurify
-  const parser =
-    typeof document === 'undefined' ? DOMPurify.sanitize('', { RETURN_DOM_FRAGMENT: true }).ownerDocument : document;
-  const template = parser.createElement('template');
+  const template = markupDocument().createElement('template');
   template.innerHTML = markup;
   const elements = [...template.content.querySelectorAll('*')];
   const renamed = new Map<string, string>();

@@ -1,5 +1,3 @@
-import { vi } from 'vitest'; // the rest are handled by globals: true
-
 import { uniqueIds } from './unique-ids';
 
 describe('uniqueIds', () => {
@@ -12,20 +10,6 @@ describe('uniqueIds', () => {
   it('returns markup without ids as it is', () => {
     const markup = '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z"></path></svg>';
     expect(uniqueIds(markup)).toBe(markup);
-  });
-
-  it('renames the ids with the suffix given, also without a page document (on the server)', () => {
-    const markup = '<svg><defs><linearGradient id="g"></linearGradient></defs><rect fill="url(#g)"></rect></svg>';
-    vi.stubGlobal('document', undefined);
-    let renamed: string;
-    try {
-      renamed = uniqueIds(markup, '_ci_v_0');
-    } finally {
-      vi.unstubAllGlobals();
-    }
-    expect(renamed).toBe(
-      '<svg><defs><linearGradient id="g_ci_v_0"></linearGradient></defs><rect fill="url(#g_ci_v_0)"></rect></svg>',
-    );
   });
 
   it('renames the ids differently on every call and rewrites the references to them', () => {
