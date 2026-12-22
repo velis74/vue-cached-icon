@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import DOMPurify from 'isomorphic-dompurify';
 import { vi } from 'vitest'; // the rest are handled by globals: true
 import { nextTick } from 'vue';
 
@@ -27,6 +28,15 @@ describe('provideIcons', () => {
     expect(icon.emitted('icon-loaded')).toStrictEqual([['mdi-magnify']]);
     await flushPromises();
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it("leaves the app's own sanitising of links unchanged after rendering an icon", () => {
+    const link = '<p>See <a href="https://example.com/">the docs</a></p>';
+    provideIcons({ 'app-link': '<svg><a href="https://example.com/"><rect width="1" height="1"/></a></svg>' });
+    const icon = mount(CachedIcon, { props: { name: 'app-link' } });
+    expect(icon.find('svg').exists()).toBe(true);
+    expect(icon.html()).not.toContain('example.com');
+    expect(DOMPurify.sanitize(link)).toBe(link);
   });
 
   it('sanitises and augments a provided icon like a fetched one', async () => {
