@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import DOMPurify from 'isomorphic-dompurify';
 import { vi } from 'vitest'; // the rest are handled by globals: true
-import { nextTick } from 'vue';
+import { h, nextTick, ref } from 'vue';
 
 import { globalCache } from './cache';
 import CachedIcon from './cached-icon.vue';
@@ -132,5 +132,45 @@ describe('provideIcons', () => {
     await nextTick();
     expect(icon.find('svg.fetched').exists()).toBe(true);
     expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  describe('held vnodes rendered again', () => {
+    const GRADIENT =
+      '<svg viewBox="0 0 1 1"><defs><linearGradient id="g"></linearGradient></defs><rect fill="url(#g)"/></svg>';
+    const ids = (root: Element) => [...root.querySelectorAll('[id]')].map((element) => element.id);
+
+    beforeEach(() => provideIcons({ 'app-grad': GRADIENT }));
+
+    it('gives an icon shown again in each of two apps ids of its own', async () => {
+      const shown = ref(true);
+      const app = () =>
+        mount({
+          setup() {
+            const held = h(CachedIcon, { name: 'app-grad' });
+            return () => h('div', shown.value ? [held] : []);
+          },
+        });
+      const [first, second] = [app(), app()];
+      shown.value = false;
+      await nextTick();
+      shown.value = true;
+      await nextTick();
+      const all = [...ids(first.element), ...ids(second.element)];
+      expect(all).toHaveLength(2);
+      expect(new Set(all).size).toBe(2);
+    });
+
+    it('gives each copy of an icon vnode rendered twice in each of two apps ids of its own', () => {
+      const app = () =>
+        mount({
+          setup() {
+            const held = h(CachedIcon, { name: 'app-grad' });
+            return () => h('div', [held, held]);
+          },
+        });
+      const all = [app(), app()].flatMap((wrapper) => ids(wrapper.element));
+      expect(all).toHaveLength(4);
+      expect(new Set(all).size).toBe(4);
+    });
   });
 });

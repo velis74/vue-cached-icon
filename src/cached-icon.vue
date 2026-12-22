@@ -1,6 +1,11 @@
 <template>
-  <span v-if="name" v-bind="a11y" class="cached-icon-wrapper" v-html="content" />
+  <span v-if="name" v-bind="a11y" class="cached-icon-wrapper" @vue:before-mount="markRendered" v-html="content" />
 </template>
+
+<script lang="ts">
+// the wrapper elements icons have rendered, recorded when an element is created or hydrated
+const renderedElements = new WeakSet<object>();
+</script>
 
 <script setup lang="ts">
 import axios from 'axios';
@@ -14,6 +19,7 @@ import {
   ssrContextKey,
   useAttrs,
   useId,
+  VNode,
   watch,
 } from 'vue';
 
@@ -38,11 +44,13 @@ const a11y = computed(() =>
   attrs['aria-label'] || attrs['aria-labelledby'] ? { role: 'img' } : { 'aria-hidden': true },
 );
 
-// A server render and the hydration of its markup give the icon the same id suffix, from useId(). A render in the
-// browser that hydrates nothing (a vnode without an element) takes the next suffix of the page, unique across apps.
+// A server render and the hydration of its markup give the icon the same id suffix, from useId(). Any other render
+// takes the next suffix of the page, unique across apps. A hydrating icon's vnode has an element before setup that no
+// icon has rendered; a vnode rendered again (held and shown anew, or shown twice) keeps the element of its last render.
 const serverId = `_ci_${useId().replace(/\W/g, '_')}`;
-const reusesServerMarkup = inject(ssrContextKey, null) !== null || !!getCurrentInstance()?.vnode.el;
-const idSuffix = reusesServerMarkup ? serverId : nextIdSuffix();
+const existing = getCurrentInstance()?.vnode.el;
+const hydrating = !!existing && !renderedElements.has(existing);
+const idSuffix = inject(ssrContextKey, null) !== null || hydrating ? serverId : nextIdSuffix();
 
 // A provided icon renders in the first render, on the server too. While both are empty, a named icon renders an empty
 // wrapper: on the server and in the first client render for a name that is not provided.
@@ -55,6 +63,10 @@ const escapeAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(
 const content = computed(() =>
   imgSrc.value ? `<img src="${escapeAttribute(imgSrc.value)}" alt="">` : loadedSvg.value,
 );
+
+const markRendered = (vnode: VNode) => {
+  if (vnode.el) renderedElements.add(vnode.el);
+};
 
 const setCache = (name: string, value: IconDefOrPromise) => {
   globalCache.set(name, value);
