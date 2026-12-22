@@ -4,7 +4,18 @@
 
 <script setup lang="ts">
 import axios from 'axios';
-import { computed, onBeforeUnmount, onMounted, ref, useAttrs, watch } from 'vue';
+import {
+  computed,
+  getCurrentInstance,
+  inject,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  ssrContextKey,
+  useAttrs,
+  useId,
+  watch,
+} from 'vue';
 
 import './inject-styles'; // installs the default icon styling, once per module
 import { globalCache, IconDefOrPromise, ResolvedIconGetResponse } from './cache';
@@ -12,7 +23,7 @@ import { IconLoadError, registerFailedIcon, toIconLoadError } from './failures';
 import { providedIcon } from './provided';
 import { resolveProviderUrl } from './providers';
 import { augment } from './svg-augment';
-import { uniqueIds } from './unique-ids';
+import { nextIdSuffix, uniqueIds } from './unique-ids';
 
 // Raster images are handed to the browser as-is: it decodes and caches them natively, and there is nothing in a
 // pixel buffer for DOMPurify to sanitise, so the SVG fetch-and-sanitise path is skipped entirely for these.
@@ -27,8 +38,16 @@ const a11y = computed(() =>
   attrs['aria-label'] || attrs['aria-labelledby'] ? { role: 'img' } : { 'aria-hidden': true },
 );
 
-// while both are empty, a named icon renders an empty wrapper: on the server and in the first client render
-const loadedSvg = ref('');
+// A server render and the hydration of its markup give the icon the same id suffix, from useId(). A render in the
+// browser that hydrates nothing (a vnode without an element) takes the next suffix of the page, unique across apps.
+const serverId = `_ci_${useId().replace(/\W/g, '_')}`;
+const reusesServerMarkup = inject(ssrContextKey, null) !== null || !!getCurrentInstance()?.vnode.el;
+const idSuffix = reusesServerMarkup ? serverId : nextIdSuffix();
+
+// A provided icon renders in the first render, on the server too. While both are empty, a named icon renders an empty
+// wrapper: on the server and in the first client render for a name that is not provided.
+const initialSvg = props.name ? providedIcon(props.name) : undefined;
+const loadedSvg = ref(initialSvg === undefined ? '' : uniqueIds(initialSvg, idSuffix));
 const imgSrc = ref('');
 
 // one element for every state of a named icon: a load replaces its content, so focus and listeners stay
@@ -43,7 +62,7 @@ const setCache = (name: string, value: IconDefOrPromise) => {
 };
 /** @param svg augmented markup, shared by every icon that shows it; each icon renders it with its own ids */
 const setLoadedSVG = (name: string, svg: string) => {
-  loadedSvg.value = uniqueIds(svg);
+  loadedSvg.value = uniqueIds(svg, idSuffix);
   emit('icon-loaded', name);
 };
 const setLoadedImg = (name: string, url: string) => {
@@ -153,5 +172,8 @@ onBeforeUnmount(() => {
 });
 
 // loading starts on mount, which does not run during server-side rendering
-onMounted(() => loadSVG());
+onMounted(() => {
+  if (initialSvg === undefined) loadSVG();
+  else emit('icon-loaded', props.name!);
+});
 </script>

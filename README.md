@@ -41,13 +41,16 @@ source.
   get `currentColor`; give the content of a mask its colour explicitly (e.g. `fill="black"`, `fill="white"`)
 * Sizes icons to the surrounding text by default, see [Sizing and styling](#sizing-and-styling)
 * Hidden from assistive technology unless named with `aria-label`, see [Accessibility](#accessibility)
-* Safe for server-side rendering: icons load in the browser after mount, see [Server-side rendering](#server-side-rendering)
+* Server-side rendering: provided icons are in the server-rendered HTML, other icons load in the browser after mount,
+  see [Server-side rendering](#server-side-rendering)
 
 ## Installing
 
 ```bash
 npm install --save vue-cached-icon
 ```
+
+The package needs Vue 3.5 or later.
 
 ## Using
 
@@ -76,7 +79,8 @@ npm install --save vue-cached-icon
 ```
 
 The component emits `icon-loaded` with the icon name when it sets the icon's content; the DOM shows the icon after
-Vue's next update (`await nextTick()`).
+Vue's next update (`await nextTick()`). An icon with a provided name has its content in the first render and emits
+`icon-loaded` on mount.
 
 Besides `CachedIcon`, `registerIconProvider`, `retryFailedIcons` (see [Failed loads](#failed-loads)) and
 `provideIcons` (see [Bundled icons](#bundled-icons)) the package
@@ -210,9 +214,9 @@ app.mount('#app');
 * A provided icon takes precedence over a provider registered for its prefix: after
   `registerIconProvider('mdi', …)`, a provided `mdi-magnify` (e.g. bundled by the [Vite plugin](#vite-plugin)) renders
   the provided SVG, and only names that are not provided load from the registered provider.
-* The SVG is sanitised and augmented like a fetched one, in the browser, when an icon first shows it.
-* An icon with a provided name renders on mount, without the `…` of a loading icon. During server-side rendering it
-  renders the empty wrapper, like every icon (see [Server-side rendering](#server-side-rendering)).
+* The SVG is sanitised and augmented like a fetched one when an icon first shows it, on the server too.
+* An icon with a provided name renders its SVG in the first render, without the `…` of a loading icon and without
+  awaiting anything, also during server-side rendering (see [Server-side rendering](#server-side-rendering)).
 * Provide the icons before the icons that show them mount, e.g. before `app.mount()`. An icon shown already keeps its
   content; icons shown later use the provided SVG. A name provided again replaces its SVG.
 * A value that is not SVG markup throws a `TypeError`, and none of the icons of that call is provided.
@@ -321,11 +325,18 @@ Limits:
 
 ## Server-side rendering
 
-During server-side rendering (Nuxt, VitePress, vite-ssg …) the component renders an empty
+During server-side rendering (Nuxt, VitePress, vite-ssg …) an icon with a provided name (see
+[Bundled icons](#bundled-icons)) renders its sanitised SVG, as in the browser. Any other icon renders an empty
 `<span class="cached-icon-wrapper">` with the same accessibility attributes and passed-through attributes as a loaded
-icon; with an empty `name` it renders nothing. It neither fetches nor sanitises anything on the server. The icon loads
-once the component is mounted in the browser, so the server-rendered markup matches the first client render and
-hydrates without mismatches. Icons are therefore not part of the static HTML.
+icon, and loads once the component is mounted in the browser; with an empty `name` the component renders nothing.
+Nothing is fetched on the server. Sanitising on the server uses the jsdom of `isomorphic-dompurify`.
+
+The first client render of every icon equals its server-rendered markup, so the page hydrates without mismatches,
+provided the server and the browser provide the same icons: call `provideIcons` in code both run, e.g. in VitePress's
+`enhanceApp` or before `createSSRApp`. The ids inside a server-rendered icon get a suffix from Vue's `useId()`
+(`grad` → `grad_ci_v_3`), the same on the server and in hydration; an icon rendered in the browser without hydrating
+gets a suffix unique on the page (`grad_ci3`). Like `useId()`, the server-rendered suffixes are unique within one app:
+several server-rendered apps on one page each need their own `app.config.idPrefix`.
 
 ## Contributing
 

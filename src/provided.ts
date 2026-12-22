@@ -6,8 +6,8 @@ const providedIcons = new Map<string, ProvidedIcon>();
 
 /**
  * Supplies the SVG of icons by name, so that they render without a request. An icon with a provided name is never
- * fetched; its SVG is sanitised and augmented like a fetched one, in the browser, when an icon first shows it. A name
- * provided again replaces the SVG for icons that show it later.
+ * fetched and renders in an icon's first render, also on the server; its SVG is sanitised and augmented like a fetched
+ * one when an icon first shows it. A name provided again replaces the SVG for icons that show it later.
  * @param icons SVG markup by icon name (`mdi-magnify`, `app-logo`, a URL …)
  * @throws TypeError when a value is not SVG markup
  */
