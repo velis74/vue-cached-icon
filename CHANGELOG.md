@@ -8,8 +8,12 @@
   anything; `icon-loaded` is emitted on mount. Names that are not provided still render an empty wrapper on the server
   and load after mount.
 - The ids inside an icon rendered on the server or hydrated get a suffix from Vue's `useId()` (`grad_ci_v_3`), equal on
-  the server and in hydration; an icon rendered in the browser without hydrating keeps a suffix unique on the page
-  (`grad_ci3`). Several server-rendered apps on one page need their own `app.config.idPrefix`, as for `useId()`.
+  the server and in hydration. Every other icon rendered in the browser, also one whose vnode is rendered again (kept
+  and shown anew, or shown twice), keeps a suffix unique on the page (`grad_ci3`). Several server-rendered apps on one
+  page need their own `app.config.idPrefix`, as for `useId()`.
+- The filter that removes elements referring to anything other than a fragment of the SVG applies only to the
+  sanitising of icons. The app's own `DOMPurify.sanitize()` on the shared DOMPurify instance keeps its links after an
+  icon has rendered.
 - Peer dependency `vue` is `^3.5.0` (for `useId()`).
 
 ## 3.5.1 (2026-12-21)

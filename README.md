@@ -333,10 +333,11 @@ Nothing is fetched on the server. Sanitising on the server uses the jsdom of `is
 
 The first client render of every icon equals its server-rendered markup, so the page hydrates without mismatches,
 provided the server and the browser provide the same icons: call `provideIcons` in code both run, e.g. in VitePress's
-`enhanceApp` or before `createSSRApp`. The ids inside a server-rendered icon get a suffix from Vue's `useId()`
-(`grad` → `grad_ci_v_3`), the same on the server and in hydration; an icon rendered in the browser without hydrating
-gets a suffix unique on the page (`grad_ci3`). Like `useId()`, the server-rendered suffixes are unique within one app:
-several server-rendered apps on one page each need their own `app.config.idPrefix`.
+`enhanceApp` or before `createSSRApp`. The ids inside a server-rendered icon get a suffix from Vue's `useId()` (`grad` →
+`grad_ci_v_3`), the same on the server and in hydration. Every other icon rendered in the browser, also one whose vnode
+is rendered again (kept and shown anew, or shown twice), gets a suffix unique on the page (`grad_ci3`). Like `useId()`,
+the server-rendered suffixes are unique within one app: several server-rendered apps on one page each need their own
+`app.config.idPrefix`.
 
 ## Contributing
 
